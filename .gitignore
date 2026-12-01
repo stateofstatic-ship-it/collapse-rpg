@@ -3,3 +3,4 @@
 *.idsig
 builds/
 slice/tools/.props_cache/
+slice/tools/.people_cache/

@@ -44,6 +44,13 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   (2048 x 784, about 1.5 MB as ASTC). Mailboxes, bins, lamps and the like turn to
   face the nearest road. Each prop's ground shadow is baked separately at half size
   and drawn under people and buildings, so a tree never darkens a roof behind it.
+  People are 3D renders as well: `python3 tools/render_people.py [samples] [look ...]`
+  builds each look from swept tubes on a posed skeleton (no downloaded models) and
+  renders the 12 x 8 sheets (8 facings; column 0 standing, 1-11 a walk cycle) at
+  twice screen size, drawn at half scale with mipmaps so they stay sharp when zoomed.
+  The hero is three sheets (skin, outfit with the ground shadow, pack and
+  flashlight) so the family screen can tint skin; every sheet has a normal map for
+  the night lights. All eleven sheets take about 1.5 h at 48 samples on 4 cores.
   The old gray-box sheet (`tools/make_suburb.py`, assets/suburb.png) is only a
   fallback for kinds with no render and is left out of exports. The
   layout and every door and task spot come from `tools/make_content.py`, which

@@ -49,6 +49,8 @@ var statics: Array = []          # [{node, cell}] trees, lamps, cars, crates
 var busy := false
 var steps_walked := 0
 var anim_t := 0.0
+var walk_t := 0.0
+var hero_face := 2
 
 
 func setup(state: GameState, map_id: String, variant_id: String, override: Dictionary = {}) -> void:
@@ -298,12 +300,7 @@ func _person(look: String, c: Vector2i, member: Dictionary, layered: bool, scale
 	n.scale = Vector2.ONE * scale_v
 	var names: Array = ["layer_body", "layer_outfit", "layer_item"] if layered else [look]
 	for tn in names:
-		var sp := Sprite2D.new()
-		sp.texture = Gfx.canvas_tex(tn)
-		sp.hframes = 12
-		sp.vframes = 8
-		sp.offset = Vector2(0, -70)
-		sp.frame = 2 * 12
+		var sp := Gfx.person_sprite(tn, 2)
 		if tn == "layer_body":
 			var tone := Heritage.tone(int(member.get("heritage", 0)))
 			sp.material = Gfx.skin_material(tone[0], tone[1])
@@ -545,6 +542,7 @@ func _walk(p: Array, then: Dictionary = {}) -> void:
 		tw.tween_callback(_step_done.bind(c))
 	tw.tween_callback(func() -> void:
 		busy = false
+		_hero_frame(false)
 		if not then.is_empty():
 			_arrive(then))
 
@@ -552,10 +550,15 @@ func _walk(p: Array, then: Dictionary = {}) -> void:
 func _face(c: Vector2i) -> void:
 	var v := cell_pos(c) - hero.position
 	var a := atan2(v.y * 2.0, v.x)
-	var f := posmod(int(round(a / (PI / 4.0))), 8)
+	hero_face = posmod(int(round(a / (PI / 4.0))), 8)
+
+
+## Column 0 is the standing pose, columns 1-11 one walk cycle (render_people.py).
+func _hero_frame(walking: bool) -> void:
+	var col := 1 + int(walk_t) % 11 if walking else 0
 	for sp in hero.get_children():
 		if sp is Sprite2D:
-			sp.frame = f * 12 + int(anim_t) % 12
+			sp.frame = hero_face * 12 + col
 
 
 func _step_done(c: Vector2i) -> void:
@@ -577,6 +580,10 @@ func _arrive(t: Dictionary) -> void:
 
 func _process(delta: float) -> void:
 	anim_t = fmod(anim_t + delta * 12.0, 12.0)
+	if hero != null and busy:
+		# one walk cycle (11 frames) per two tiles, a tile taking 0.16 s
+		walk_t = fmod(walk_t + delta * 11.0 / 0.32, 11.0)
+		_hero_frame(true)
 	if hero != null:
 		if follow:
 			camera.position = camera.position.lerp(hero.position, minf(1.0, delta * 6.0))

@@ -70,12 +70,7 @@ func setup(state: GameState, combat: Combat) -> void:
 		var layered: bool = u["role"] == "hero"
 		var names: Array = ["layer_body", "layer_outfit", "layer_item"] if layered else [u["look"]]
 		for tn in names:
-			var sp := Sprite2D.new()
-			sp.texture = Gfx.canvas_tex(tn)
-			sp.hframes = 12
-			sp.vframes = 8
-			sp.offset = Vector2(0, -70)
-			sp.frame = (6 if u["team"] == "party" else 2) * 12
+			var sp := Gfx.person_sprite(tn, 6 if u["team"] == "party" else 2)
 			if tn == "layer_body":
 				var tone := Heritage.tone(int(s.members["hero"].get("heritage", 0)))
 				sp.material = Gfx.skin_material(tone[0], tone[1])
