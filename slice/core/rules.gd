@@ -200,7 +200,7 @@ static func apply_one(s: GameState, e: Array) -> Array:
 			for r in GameState.ROLES:
 				s.add_strain(r, int(e[1]))
 		"trust":
-			s.neighbors[e[1]] = clampi(int(s.neighbors.get(e[1], 0)) + int(e[2]), 0, 3)
+			s.set_trust(e[1], int(s.neighbors.get(e[1], 0)) + int(e[2]))
 		"standing":
 			s.add_standing(e[1], int(e[2]))
 		"job_standing":

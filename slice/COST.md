@@ -46,3 +46,39 @@ The bot plays 4 personas x 4 seeds and charges 200 words a minute, 4 s a choice,
 Prime's real play report (summary screen, Copy report) gives minutes per segment.
 Fitting the bot's time model to that is the plan's mitigation for "bots pass pacing
 that people miss".
+
+## Second measurement (2026-12-01): bot balance pass
+
+The bot now walks the Act 0 street (0.16 s a tile, 2 s a tap), plays each week's
+orange "!" task and the scene after each fight, and adds a fifth persona, **bedrock**,
+which books whatever the fridge card names next. It also checks replay determinism
+and two Bedrock and Bets gates: the bedrock persona meets 7 of 7 in 9 to 13 blocks,
+and every persona finishes M1 and M2. 5 personas x 20 seeds, 100 of 100 runs pass.
+
+| Persona | Act 0 before | Act 0 now | Act 1 before | Act 1 now | Bedrock at Day Zero | Profile at Day Zero |
+| --- | --- | --- | --- | --- | --- | --- |
+| talker | 24.8 | 35.9 | 5.6 | 5.6 | 7 | 24 (was 9) |
+| fighter | 25.3 | 37.0 | 8.9 | 7.9 | 6 | 24 (was 9) |
+| go kit | 26.1 | 37.2 | 7.1 | 6.1 | 6 (was 3) | 24 (was 9) |
+| skeptic | 24.0 | 27.6 | 6.4 | 6.4 | 2 | 10 (was 7) |
+| bedrock (new) | - | 35.0 | - | 5.2 | 7, in 10 blocks | 19 |
+| Design | 85 | 85 | 52 | 52 | 7 in 9 to 13 blocks | near 20 for a Bedrock family |
+
+Most of the Act 0 gain is measurement, not new play: the old bot skipped the street.
+Both acts are still short of band (Act 0 at about 42%, Act 1 at about 11%), and no
+number change closes that honestly. The gap is content: M1 and M2 run about 6
+minutes against f4.md's 24 and 18.
+
+Rule changes in this pass, each from a design line the slice had missed:
+- A household that first reaches Trust 2 joins the Circle and knows the plan:
+  Profile +3 (prep90.md). A Bedrock family now lands near Profile 20, so the
+  Noticed knocks in Act 1 can fire as written.
+- Family Buy-in averages the four other members, not the hero (mechanics.md).
+- Bot only: past the end of a persona's plan, an empty block takes the fridge
+  card's pick (prep90.md), instead of another Sunday Dinner.
+
+Still off design, left for a decision: Buy-in reaches All In (75+) for every persona
+by Day Zero, because Sunday Dinner (+6, no weekly limit in prep90.md) outruns every
+cost. M1 ends All Home in 100 of 100 runs, partly because of that and partly because
+the bot's route is the fastest one. Fights against the hungry end in about 3 rounds,
+which fits that archetype's "first Wound" end but sits under loops.md's 4 to 6.
