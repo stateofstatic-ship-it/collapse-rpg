@@ -648,6 +648,7 @@ def render_kind(kind):
     scene.cycles.samples = SAMPLES
     build_fn()
     sun, cam = rh.lights_and_camera(scene, W)
+    cam.data.sensor_fit = "HORIZONTAL"  # ortho_scale is the width, also for tall frames
     ground_disc(SH)
     objs = [o for o in bpy.data.objects if o.type == "MESH" and o.name != "ground"]
     for o in objs:
