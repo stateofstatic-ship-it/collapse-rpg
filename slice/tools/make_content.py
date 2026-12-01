@@ -381,16 +381,16 @@ def court_map():
                                 {"id": "partner", "name": "{partner.name}", "look": "char_medic", "cell": [14, 14], "role": "partner", "line": "\"Go be social. I'm on the potato salad.\""},
                                 {"id": "teen", "name": "{teen.name}", "look": "char_civilian", "cell": [17, 13], "role": "teen", "line": "\"I'm not watching the grill. I'm watching the grill.\""},
                                 {"id": "child", "name": "{child.name}", "look": "char_civilian", "cell": [15, 15], "role": "child", "scale": 0.75, "line": "\"Can {dog.name} have a hot dog?\""}],
-                            "objects": [{"id": "table", "name": "The long table", "prop": "crate", "cell": [15, 12], "line": "Potato salad, three kinds of chips, and a cooler with a hand-lettered sign: TAKE ONE."}],
+                            "objects": [{"id": "table", "name": "The long table", "prop": "table", "cell": [15, 12], "line": "Potato salad, three kinds of chips, and a cooler with a hand-lettered sign: TAKE ONE."}],
                             "finish": {"needs": ["arlo", "ruth", "teo"], "event": "cookout_dog"}},
                 "act1": {"night": True, "spawn": [15, 26],
                          "npcs": [
                              {"id": "ruth1", "name": "Ruth Pellow", "look": "char_elder", "cell": [11, 9], "line": "\"Check-on chain's running. Ask me if you need to know who's short.\""},
                              {"id": "hank", "name": "Hank Achterberg", "look": "char_worker", "cell": [9, 15], "line": "\"Farmhouse well behind us still pumps by hand. Just so you know.\""}],
                          "objects": [
-                             {"id": "meeting", "name": "Ruth's garage: the lantern meeting", "prop": "lamp", "cell": [10, 8], "dialogue": "lantern_meeting", "cond": [["day_ge", 2], ["not_flag", "m2_done"]]},
-                             {"id": "thaw", "name": "The Dunmores' dead freezer", "prop": "crate", "cell": [16, 8], "dialogue": "thaw", "cond": [["day_ge", 1]]},
-                             {"id": "radio", "name": "The radio shelf", "prop": "crate", "cell": spots["act1_radio"], "dialogue": "relay_radio"},
+                             {"id": "meeting", "name": "Ruth's garage: the lantern meeting", "prop": "lantern", "cell": [10, 8], "dialogue": "lantern_meeting", "cond": [["day_ge", 2], ["not_flag", "m2_done"]]},
+                             {"id": "thaw", "name": "The Dunmores' dead freezer", "prop": "freezer", "cell": [16, 8], "dialogue": "thaw", "cond": [["day_ge", 1]]},
+                             {"id": "radio", "name": "The radio shelf", "prop": "radio", "cell": spots["act1_radio"], "dialogue": "relay_radio"},
                              {"id": "garage", "name": "Your garage", "prop": "none", "cell": spots["act1_garage"], "event": "garage_view"}],
                          "exits": [{"cell": [15, 29], "label": "Leave the court (world map)", "event": "worldmap"}]}}}
 
@@ -462,7 +462,7 @@ def tvhwy_map():
                                 {"id": "sky", "name": "Look up at the sky", "prop": "none", "cell": [14, 12], "dialogue": "dz_sky"},
                                 {"id": "pickup", "name": "Orange 1968 pickup", "prop": "car", "cell": [17, 17], "dialogue": "dz_pickup"},
                                 {"id": "sedan", "name": "Crashed sedan", "prop": "car", "cell": [26, 12], "dialogue": "dz_driver"},
-                                {"id": "bikes", "name": "Bike rack", "prop": "crate", "cell": [21, 6], "dialogue": "dz_bikeshop"}],
+                                {"id": "bikes", "name": "Bike rack", "prop": "bike", "cell": [21, 6], "dialogue": "dz_bikeshop"}],
                             "exits": [{"cell": [31, 10], "label": "Read the signs, then head home", "event": "diagnose"},
                                       {"cell": [0, 10], "label": "Read the signs, then head home", "event": "diagnose"}]}}}
 

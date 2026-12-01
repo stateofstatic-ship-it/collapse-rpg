@@ -24,6 +24,7 @@ var variant: Dictionary
 var ground: TileMapLayer
 var sorted: Node2D
 var overlay: Node2D
+var shadows: Node2D          # baked ground shadows of rendered props, under people and buildings
 var marks: Node2D           # markers over heads, drawn above people and buildings
 var camera: Camera2D
 var night_mod: CanvasModulate
@@ -58,6 +59,9 @@ func setup(state: GameState, map_id: String, variant_id: String, override: Dicti
 	ground = TileMapLayer.new()
 	ground.tile_set = Gfx.make_tileset()
 	add_child(ground)
+	shadows = Node2D.new()
+	shadows.z_index = 1
+	add_child(shadows)
 	overlay = Node2D.new()
 	overlay.z_index = 1
 	overlay.draw.connect(_draw_overlay)
@@ -108,7 +112,7 @@ func setup(state: GameState, map_id: String, variant_id: String, override: Dicti
 				_:
 					if SUB_CHARS.has(ch):
 						var opts: Array = SUB_CHARS[ch]
-						var k2: String = opts[rng.randi() % opts.size()]
+						var k2: String = opts[(x * 7 + y * 13) % opts.size()]
 						statics.append({"node": _sub_prop(k2, c), "cell": c, "kind": k2})
 						astar.set_point_solid(c)
 	for h in map.get("homes", []):
@@ -163,6 +167,8 @@ func apply_light() -> void:
 		var vis: bool = not night or Combat.dist(t["cell"], hero_cell) <= sight + 1
 		if t["node"] != null:
 			t["node"].visible = vis
+			if t["node"].has_meta("shadow"):
+				t["node"].get_meta("shadow").visible = vis
 	_redraw()
 
 
@@ -196,20 +202,80 @@ func _prop(region: Rect2, offset: Vector2, pos: Vector2) -> Sprite2D:
 	return sp
 
 
-## A yard prop from the cul-de-sac sheet. Fences pick the slot that matches
-## their direction on screen, which swaps when the map is turned.
+## 3D-rendered props (tools/render_props.py): kind -> {turns, frames}.
+static var _p3d: Dictionary = {}
+## Map kinds that are a turned copy of a rendered kind: [rendered kind, base turn].
+const P3D_ALIAS := {"fence_x": ["fence", 0], "fence_y": ["fence", 1]}
+## Rendered kinds that face the nearest road (mailboxes, bins, lamps and so on).
+const P3D_FACE_ROAD := ["mailbox", "mailbox2", "bins", "hoop", "bike", "sale", "busstop", "lamp", "pumpkin"]
+
+
+static func props3d() -> Dictionary:
+	if _p3d.is_empty() and FileAccess.file_exists("res://assets/props3d.json"):
+		_p3d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/props3d.json"))
+	return _p3d
+
+
+func _has_3d(kind: String) -> bool:
+	return props3d().has(String(P3D_ALIAS.get(kind, [kind])[0]))
+
+
+## Facing (0 +x, 1 +y, 2 -x, 3 -y, as the renders) toward the nearest road tile.
+func _face_road(c: Vector2i) -> int:
+	var rows: Array = map["rows"]
+	for r in range(1, 6):
+		for d in [[Vector2i(1, 0), 0], [Vector2i(0, 1), 1], [Vector2i(-1, 0), 2], [Vector2i(0, -1), 3]]:
+			var q: Vector2i = c + d[0] * r
+			if q.x >= 0 and q.y >= 0 and q.x < size.x and q.y < size.y and String(rows[q.y])[q.x] in ["=", "-"]:
+				return d[1]
+	return 1
+
+
+## A yard prop. Rendered props pick the frame for their facing plus the map
+## turn; gray-box fences pick the slot that matches their direction on screen.
 func _sub_prop(kind: String, c: Vector2i) -> Sprite2D:
 	var sp := Sprite2D.new()
-	sp.texture = Gfx.canvas_tex("suburb")
 	sp.region_enabled = true
-	sp.offset = Vector2(0, -112)
 	sp.position = cell_pos(c)
+	sp.set_meta("kind", kind)
+	if _has_3d(kind):
+		sp.texture = Gfx.canvas_tex("props3d")
+		var base: int = int(P3D_ALIAS.get(kind, [kind, 0])[1])
+		if kind in P3D_FACE_ROAD:
+			base = _face_road(c)
+		sp.set_meta("face", base)
+		if props3d()[String(P3D_ALIAS.get(kind, [kind])[0])].has("shadows"):
+			var sh := Sprite2D.new()
+			sh.texture = sp.texture
+			sh.region_enabled = true
+			sh.scale = Vector2(2, 2)
+			sh.position = sp.position
+			shadows.add_child(sh)
+			sp.set_meta("shadow", sh)
+			sp.tree_exiting.connect(sh.queue_free)
+	else:
+		sp.texture = Gfx.canvas_tex("suburb")
+		sp.offset = Vector2(0, -112)
 	_sub_region(sp, kind)
 	sorted.add_child(sp)
 	return sp
 
 
 func _sub_region(sp: Sprite2D, kind: String) -> void:
+	if sp.has_meta("face"):
+		var e: Dictionary = props3d()[String(P3D_ALIAS.get(kind, [kind])[0])]
+		var fr: Array = e["frames"][(int(sp.get_meta("face")) + rot) % int(e["turns"])]
+		sp.region_rect = Rect2(fr[0], fr[1], fr[2], fr[3])
+		sp.offset = Vector2(fr[2] * 0.5 - fr[4], fr[3] * 0.5 - fr[5])
+		if sp.has_meta("shadow"):
+			var sh: Sprite2D = sp.get_meta("shadow")
+			var sf: Array = e["shadows"].get(str((int(sp.get_meta("face")) + rot) % int(e["turns"])), [])
+			sh.visible = not sf.is_empty()
+			if not sf.is_empty():
+				sh.region_rect = Rect2(sf[0], sf[1], sf[2], sf[3])
+				sh.offset = Vector2(sf[2] * 0.5 - sf[4], sf[3] * 0.5 - sf[5])
+				sh.position = sp.position
+		return
 	var k := kind
 	if rot % 2 == 1 and kind.ends_with("_x"):
 		k = kind.trim_suffix("_x") + "_y"
@@ -220,7 +286,7 @@ func _sub_region(sp: Sprite2D, kind: String) -> void:
 
 
 func _small_prop(kind: String, c: Vector2i, rng: RandomNumberGenerator) -> Sprite2D:
-	if kind in SUBURB:
+	if kind in SUBURB or _has_3d(kind):
 		return _sub_prop(kind, c)
 	var slot: int = PROP_SLOTS[kind] + 4 * (rng.randi() % 8)
 	return _prop(Rect2(slot % 8 * 256, 1024 + slot / 8 * 256, 256, 256), Vector2(0, -112), cell_pos(c))
@@ -375,13 +441,13 @@ func turn_view(dir: int) -> void:
 	_place_buildings()
 	for st in statics:
 		st["node"].position = cell_pos(st["cell"])
-		if st.has("kind"):
-			_sub_region(st["node"], st["kind"])
+		if st["node"].has_meta("kind"):
+			_sub_region(st["node"], String(st["node"].get_meta("kind")))
 	for t in targets:
 		if t["node"] != null:
 			t["node"].position = cell_pos(t["cell"])
-			if String(t["data"].get("prop", "")) in SUBURB:
-				_sub_region(t["node"], String(t["data"]["prop"]))
+			if t["node"].has_meta("kind"):
+				_sub_region(t["node"], String(t["node"].get_meta("kind")))
 	hero.position = cell_pos(hero_cell)
 	follow = true
 	camera.position = hero.position

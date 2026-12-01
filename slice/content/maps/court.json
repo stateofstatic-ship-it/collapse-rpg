@@ -360,7 +360,7 @@
     {
      "id": "table",
      "name": "The long table",
-     "prop": "crate",
+     "prop": "table",
      "cell": [
       15,
       12
@@ -409,7 +409,7 @@
     {
      "id": "meeting",
      "name": "Ruth's garage: the lantern meeting",
-     "prop": "lamp",
+     "prop": "lantern",
      "cell": [
       10,
       8
@@ -429,7 +429,7 @@
     {
      "id": "thaw",
      "name": "The Dunmores' dead freezer",
-     "prop": "crate",
+     "prop": "freezer",
      "cell": [
       16,
       8
@@ -445,7 +445,7 @@
     {
      "id": "radio",
      "name": "The radio shelf",
-     "prop": "crate",
+     "prop": "radio",
      "cell": [
       12,
       23

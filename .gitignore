@@ -2,3 +2,4 @@
 *.apk
 *.idsig
 builds/
+slice/tools/.props_cache/

@@ -36,7 +36,16 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   nose to the street along each driveway. Houses and cars are drawn in 64 px
   columns, each sorted by its own front edge, so a car beside a house and a person
   behind one both draw in the right order on every map turn.
-  Yard props come from `python3 tools/make_suburb.py` (assets/suburb.png); the
+  Yard and street props are 3D renders too: `python3 tools/render_props.py [samples] [kind ...]`
+  (assets/props3d.png and props3d.json: firs, maples, hedges, shrubs, picket fences,
+  mailboxes, bins, street lamps, the bus stop, a hoop, a bike, a yard-sale sign,
+  pumpkins, and the story objects: the cookout table, the dead freezer, the radio
+  shelf, Ruth's lantern, crates). Frames are cropped and packed into one sheet
+  (2048 x 784, about 1.5 MB as ASTC). Mailboxes, bins, lamps and the like turn to
+  face the nearest road. Each prop's ground shadow is baked separately at half size
+  and drawn under people and buildings, so a tree never darkens a roof behind it.
+  The old gray-box sheet (`tools/make_suburb.py`, assets/suburb.png) is only a
+  fallback for kinds with no render and is left out of exports. The
   layout and every door and task spot come from `tools/make_content.py`, which
   fails the build if any spot is blocked or unreachable.
 - Act 0 street: each week starts on your street, not in a menu. Walk to places to

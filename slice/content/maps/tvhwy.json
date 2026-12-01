@@ -125,7 +125,7 @@
     {
      "id": "bikes",
      "name": "Bike rack",
-     "prop": "crate",
+     "prop": "bike",
      "cell": [
       21,
       6
