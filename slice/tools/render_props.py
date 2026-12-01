@@ -417,7 +417,7 @@ def build_hoop():
     bpy.ops.mesh.primitive_torus_add(major_radius=0.17, minor_radius=0.012, location=(0, 0.26, m(2.75)))
     bpy.context.object.data.materials.append(red)
     net = rh.flat("net", (0.9, 0.9, 0.9), 0.8)
-    bpy.ops.mesh.primitive_cone_add(radius1=0.17, radius2=0.11, depth=0.22, vertices=12, end_fill_type="NOTHING",
+    bpy.ops.mesh.primitive_cone_add(radius1=0.11, radius2=0.17, depth=0.22, vertices=12, end_fill_type="NOTHING",
                                     location=(0, 0.26, m(2.75) - 0.11))
     o = bpy.context.object
     o.data.materials.append(net)
