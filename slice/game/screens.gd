@@ -208,7 +208,19 @@ func show_family_screen() -> void:
 	for role in GameState.ROLES:
 		var mm: Dictionary = s.members[role]
 		var box := UI.panel(body)
-		var v := UI.vbox(box, 6)
+		var across := UI.hbox(box, 10)
+		# their face as it will look in the game, redrawn when gender or heritage changes
+		var face_slot := Control.new()
+		face_slot.custom_minimum_size = Vector2(UI.dp(105), UI.dp(123))
+		across.add_child(face_slot)
+		var show_face := func() -> void:
+			UI.clear(face_slot)
+			var f := Person.member_face(role, mm, face_slot.custom_minimum_size - Vector2(UI.dp(3), UI.dp(3)))
+			if f != null:
+				face_slot.add_child(Person.framed(f))
+		show_face.call()
+		var v := UI.vbox(across, 6)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		UI.label(ROLE_LABELS[role], v, 16, UI.ACCENT)
 		var row := UI.hbox(v, 6)
 		var le := LineEdit.new()
@@ -234,8 +246,11 @@ func show_family_screen() -> void:
 		row.add_child(pr)
 		g.item_selected.connect(func(i: int) -> void:
 			mm["pronoun_key"] = ["she", "he", "they"][i]
-			pr.selected = i)
-		pr.item_selected.connect(func(i: int) -> void: mm["pronoun_key"] = ["she", "he", "they"][i])
+			pr.selected = i
+			show_face.call())
+		pr.item_selected.connect(func(i: int) -> void:
+			mm["pronoun_key"] = ["she", "he", "they"][i]
+			show_face.call())
 		var row2 := UI.hbox(v, 6)
 		var her := OptionButton.new()
 		for hp in Heritage.PRESETS:
@@ -249,7 +264,8 @@ func show_family_screen() -> void:
 		row2.add_child(sw)
 		her.item_selected.connect(func(i: int) -> void:
 			mm["heritage"] = i
-			sw.color = Heritage.tone(i)[1])
+			sw.color = Heritage.tone(i)[1]
+			show_face.call())
 		if role == "partner" or role == "teen" or role == "elder":
 			var kin := LineEdit.new()
 			kin.placeholder_text = "What the kids call them (optional)" if role == "partner" else ("Role word (optional)" if role == "teen" else "What the kids call them (optional)")

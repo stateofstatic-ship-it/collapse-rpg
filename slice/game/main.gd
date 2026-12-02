@@ -108,11 +108,13 @@ func _shot_later(spec: String) -> void:
 	var parts := spec.split(":", true, 1)
 	await get_tree().create_timer(0.5).timeout
 	screens.debug_scene(parts[0])
-	if parts[0] != "court" and dlg != null:
+	if (parts[0] != "court" or OS.has_environment("SHOT_CLEAR")) and dlg != null:
 		# The week-1 cookout opener sits over every debug scene; drop it quietly.
 		UI.clear(overlay)
 		overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		dlg = null
+	if OS.has_environment("SHOT_TALK"):      # open one dialogue over the scene, to check its speaker's face
+		run_dialogue(OS.get_environment("SHOT_TALK"), func() -> void: pass)
 	await get_tree().create_timer(float(OS.get_environment("SHOT_WAIT")) if OS.has_environment("SHOT_WAIT") else 2.5).timeout
 	if OS.has_environment("ZOOM") and world != null and world.has_method("zoom_view"):
 		world.zoom_view(float(OS.get_environment("ZOOM")))
@@ -341,8 +343,15 @@ func _show_dialogue() -> void:
 	var p := UI.panel(m)
 	p.size_flags_vertical = Control.SIZE_SHRINK_END
 	var v := UI.vbox(p, 10)
-	UI.label(dlg.speaker(), v, 20, UI.ACCENT)
-	var sc := UI.scroll(v)
+	# the speaker's face beside what they say, when it is a person we have a face for
+	var top := UI.hbox(v, 12)
+	var face := Person.portrait(String(dlg.node().get("speaker", "")), s.members, Vector2(UI.dp(170), UI.dp(199)))
+	if face != null:
+		top.add_child(Person.framed(face))
+	var said := UI.vbox(top, 8)
+	said.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UI.label(dlg.speaker(), said, 20, UI.ACCENT)
+	var sc := UI.scroll(said)
 	sc.custom_minimum_size.y = mini(UI.dp(360), int(sz.y * 0.42))
 	var body := UI.rich(dlg.text(), sc, 17)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL

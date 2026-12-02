@@ -67,17 +67,17 @@ func variant() -> Dictionary:
 	var npcs: Array = []
 	var w := s.week
 	if w >= 2 and not s.flag("ruth_chain_done"):
-		npcs.append({"id": "ruth_t", "name": "Ruth Pellow", "look": "char_elder", "cell": spot("ruth"), "dialogue": "ruth_chain", "task": true, "after_flag": "ruth_chain_done"})
+		npcs.append({"id": "ruth_t", "name": "Ruth Pellow", "look": "ruth", "cell": spot("ruth"), "dialogue": "ruth_chain", "task": true, "after_flag": "ruth_chain_done"})
 	else:
-		npcs.append({"id": "ruth_l", "name": "Ruth Pellow", "look": "char_elder", "cell": spot("ruth"), "line": ["\"Morning.\"", "\"Morning.\"", "\"The chain's on my fridge.\"", "\"Gas line at the Fred Meyer went round the block.\"", "\"Wind's coming. I can feel it in my knee.\"", "\"Still got your card.\"", "\"Kids should know where to go. Ours never did.\"", "\"Something's off this week. I can't name it.\""][clampi(w - 1, 0, 7)]})
+		npcs.append({"id": "ruth_l", "name": "Ruth Pellow", "look": "ruth", "cell": spot("ruth"), "line": ["\"Morning.\"", "\"Morning.\"", "\"The chain's on my fridge.\"", "\"Gas line at the Fred Meyer went round the block.\"", "\"Wind's coming. I can feel it in my knee.\"", "\"Still got your card.\"", "\"Kids should know where to go. Ours never did.\"", "\"Something's off this week. I can't name it.\""][clampi(w - 1, 0, 7)]})
 	if w >= 3 and not s.flag("range_done"):
-		npcs.append({"id": "arlo_t", "name": "Arlo Dunmore", "look": "char_trader", "cell": spot("arlo"), "dialogue": "arlo_range", "task": true})
+		npcs.append({"id": "arlo_t", "name": "Arlo Dunmore", "look": "arlo", "cell": spot("arlo"), "dialogue": "arlo_range", "task": true})
 	if w >= 6 and not s.flag("teo_bag_given"):
-		npcs.append({"id": "teo_t", "name": "Teo Lisk", "look": "char_survivor", "cell": spot("teo"), "dialogue": "teo_bag", "task": true})
+		npcs.append({"id": "teo_t", "name": "Teo Lisk", "look": "teo", "cell": spot("teo"), "dialogue": "teo_bag", "task": true})
 	if w >= 7 and not s.flag("drill_done"):
-		npcs.append({"id": "partner_t", "name": "{partner.name}", "look": "char_medic", "role": "partner", "cell": spot("partner"), "event": "task:drill", "task": true})
+		npcs.append({"id": "partner_t", "name": "{partner.name}", "look": "partner", "role": "partner", "cell": spot("partner"), "event": "task:drill", "task": true})
 	if w >= 8 and not s.flag("inez_radio"):
-		npcs.append({"id": "inez_t", "name": "Inez Varga", "look": "char_survivor", "cell": spot("inez"), "dialogue": "inez_radio", "task": true, "after": "board"})
+		npcs.append({"id": "inez_t", "name": "Inez Varga", "look": "inez", "cell": spot("inez"), "dialogue": "inez_radio", "task": true, "after": "board"})
 	return {"night": false, "spawn": spot("hub_spawn"), "npcs": npcs, "objects": objs, "cars": [home_car()]}
 
 
@@ -237,7 +237,7 @@ func _porch(h: String) -> void:
 func start_blow_search() -> void:
 	s = m.s
 	var v := {"night": true, "force_night": true, "spawn": spot("home_door"), "npcs": [
-		{"id": "child_lost", "name": "{child.name}", "look": "char_civilian", "role": "child", "scale": 0.75, "cell": spot("lost_child"), "event": "blow:child", "task": true}],
+		{"id": "child_lost", "name": "{child.name}", "look": "child", "role": "child", "cell": spot("lost_child"), "event": "blow:child", "task": true}],
 		"objects": [{"id": "dog_lost", "name": "{dog.name}, barking", "prop": "none", "cell": spot("lost_dog"), "event": "blow:dog", "task": true},
 			{"id": "home_back", "name": "Your front door", "prop": "none", "cell": spot("home_back"), "event": "blow:home"}]}
 	m.clear_screen()
@@ -288,8 +288,8 @@ func start_drill() -> void:
 	var npcs: Array = []
 	var ds := drill_spots()
 	for r in ds:
-		npcs.append({"id": "drill_" + r, "name": "{%s.name}" % r, "look": {"partner": "char_medic", "elder": "char_elder"}.get(r, "char_civilian"), "role": r,
-			"scale": 0.75 if r == "child" else 1.0, "cell": ds[r], "event": "drill:" + r, "task": true})
+		npcs.append({"id": "drill_" + r, "name": "{%s.name}" % r, "look": r, "role": r,
+			"cell": ds[r], "event": "drill:" + r, "task": true})
 	var v := {"night": true, "force_night": true, "spawn": spot("home_door"), "npcs": npcs,
 		"objects": [{"id": "rally", "name": "The rally point: your front door", "prop": "none", "cell": spot("home_back"), "event": "drill:home"}]}
 	m.clear_screen()

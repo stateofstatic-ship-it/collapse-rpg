@@ -44,13 +44,36 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   (2048 x 784, about 1.5 MB as ASTC). Mailboxes, bins, lamps and the like turn to
   face the nearest road. Each prop's ground shadow is baked separately at half size
   and drawn under people and buildings, so a tree never darkens a roof behind it.
-  People are 3D renders as well: `python3 tools/render_people.py [samples] [look ...]`
-  builds each look from swept tubes on a posed skeleton (no downloaded models) and
-  renders the 12 x 8 sheets (8 facings; column 0 standing, 1-11 a walk cycle) at
-  twice screen size, drawn at half scale with mipmaps so they stay sharp when zoomed.
-  The hero is three sheets (skin, outfit with the ground shadow, pack and
-  flashlight) so the family screen can tint skin; every sheet has a normal map for
-  the night lights. All eleven sheets take about 1.5 h at 48 samples on 4 cores.
+  People are 3D renders of real human meshes: `python3 -I tools/render_people.py [samples] [look ...]`
+  builds each of the 24 looks from MakeHuman's open base mesh (morphed per person for
+  age, build and face), its clothes, hair and skeleton, then poses and renders it.
+  The MakeHuman files are read as data only (`tools/mh.py` parses the .obj, .target,
+  .mhclo, rig and .bvh files; `tools/mhbuild.py` skins and poses with numpy; none of
+  their code runs) and are not in this repo: check out makehumancommunity/makehuman,
+  makehumancommunity/mpfb2 and dmaugis/makehuman-py3-assets under one folder and
+  point `MH_ROOT` at it. Only the renders ship. MakeHuman's licence releases its
+  assets as CC0 and claims nothing over renders; the clothes, hair and poses here came
+  from the dmaugis mirror, whose files still carry 2016 AGPL headers, so confirm they
+  match the current CC0 packs before a store release. Skin, cloth and hair are
+  procedural materials; lips, lids, nails and eyes use MakeHuman's own masks.
+  Every named neighbour is their own person (Ruth's oxygen line and card box, Arlo's
+  mug, Teo's coax and tool belt, Inez's handheld, Hank's straw hat, Dell's cap,
+  Hollis's shop apron) and so is everyone you can end up fighting. Each look has a
+  standing pose and a second one, with six frames between them: a gesture for a
+  neighbour, the strike for a fighter. The hero (three builds, picked by the gender
+  on the family screen) and anyone who moves in a fight also have an 11-frame walk
+  from MakeHuman's motion-captured cycle. Sheets are 8 facings by those columns at
+  twice screen size, trimmed per look (`assets/people/people.json` holds each
+  look's cell size, foot point, layers and animations; `game/person.gd` draws them).
+  The family are layered (skin, outfit, item) so the family screen can tint skin.
+  Ground shadows are split into their own half-size sheets and normal maps are half
+  size too, which keeps the sheets small without touching the colour detail.
+  `render_people.py faces` renders the dialogue-box faces, `lineup` and `portraits`
+  make review images, `info` prints each look's height and frame fit, and `pack`
+  re-packs from the cache (`tools/.people_cache`, not in git). A full render is about
+  45 minutes at 48 samples as four single-threaded processes
+  (`PEOPLE_THREADS=1 PEOPLE_RESUME=1 PEOPLE_NOPACK=1`, then one `pack`). After packing, set `mipmaps/generate=true` in
+  `assets/people/*.png.import` and run `godot --headless --import --path .` again.
   The old gray-box sheet (`tools/make_suburb.py`, assets/suburb.png) is only a
   fallback for kinds with no render and is left out of exports. The
   layout and every door and task spot come from `tools/make_content.py`, which

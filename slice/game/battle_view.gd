@@ -65,16 +65,11 @@ func setup(state: GameState, combat: Combat) -> void:
 	cm.color = Color(0.35, 0.38, 0.5) if c.night else Color(0.95, 0.93, 0.9)
 	add_child(cm)
 	for u in c.units:
-		var n := Node2D.new()
+		var member: Dictionary = s.members.get(u["role"], {})
+		var tone: Array = [] if member.is_empty() else Heritage.tone(int(member.get("heritage", 0)))
+		var n := Person.make(u["look"], 6 if u["team"] == "party" else 2, tone)
+		n.fidgets = false          # in a fight the gesture is the strike, played on attack
 		n.position = cpos(u["cell"])
-		var layered: bool = u["role"] == "hero"
-		var names: Array = ["layer_body", "layer_outfit", "layer_item"] if layered else [u["look"]]
-		for tn in names:
-			var sp := Gfx.person_sprite(tn, 6 if u["team"] == "party" else 2)
-			if tn == "layer_body":
-				var tone := Heritage.tone(int(s.members["hero"].get("heritage", 0)))
-				sp.material = Gfx.skin_material(tone[0], tone[1])
-			n.add_child(sp)
 		if c.night:
 			var l := PointLight2D.new()
 			l.texture = Gfx.light_tex()
@@ -121,6 +116,7 @@ func turn_view(dir: int) -> void:
 	for u in c.units:
 		if nodes.has(u["id"]):
 			nodes[u["id"]].position = cpos(u["cell"])
+	_face_units()
 	camera.position = cpos(c.size / 2)
 	overlay.queue_redraw()
 
@@ -158,8 +154,37 @@ func _refresh() -> void:
 		n.visible = not gone
 		n.modulate = Color(1, 1, 1, 0.45) if u["state"] in ["down", "surrendered", "treated"] else Color(1, 1, 1, 1)
 		n.rotation = 1.2 if u["state"] == "down" else 0.0
+	if not animating:
+		_face_units()
 	overlay.queue_redraw()
 	changed.emit()
+
+
+## Everyone still standing squares up to the nearest person on the other side.
+func _face_units() -> void:
+	for u in c.units:
+		if u["state"] != "ok" or not nodes.has(u["id"]):
+			continue
+		var me: Person = nodes[u["id"]]
+		var best: Node2D = null
+		var bd := INF
+		for o in c.units:
+			if o["team"] == u["team"] or o["state"] in ["fled", "dead"] or not nodes.has(o["id"]):
+				continue
+			var d: float = nodes[o["id"]].position.distance_squared_to(me.position)
+			if d < bd:
+				bd = d
+				best = nodes[o["id"]]
+		if best != null:
+			me.face_toward(best.position - me.position)
+
+
+func _step_to(n: Person, to: Vector2) -> void:
+	n.face_toward(to - n.position)
+
+
+func _stop_walk(n: Person) -> void:
+	n.walking = false
 
 
 # ------------------------------------------------------------------ commands
@@ -251,18 +276,25 @@ func _next_event() -> void:
 	var e: Dictionary = queue.pop_front()
 	match String(e["type"]):
 		"move":
-			var n: Node2D = nodes[e["unit"]]
+			var n: Person = nodes[e["unit"]]
 			var tw := create_tween()
 			var p: Array = e["path"]
+			n.walking = true
 			for i in range(1, p.size()):
-				tw.tween_property(n, "position", cpos(p[i]), 0.12)
+				tw.tween_callback(_step_to.bind(n, cpos(p[i])))
+				tw.tween_property(n, "position", cpos(p[i]), 0.16)
+			tw.tween_callback(_stop_walk.bind(n))
 			tw.tween_callback(_next_event)
 		"attack":
-			var from: Node2D = nodes[e["from"]]
-			var to: Node2D = nodes[e["to"]]
-			_flash(from.position, e["ranged"])
-			_float(to.position, ("%d!" % e["dmg"] if e["solid"] else str(e["dmg"])) if e["hit"] else "miss", Color(1, 0.3, 0.2) if e["hit"] else Color(0.9, 0.9, 0.9))
+			var from: Person = nodes[e["from"]]
+			var to: Person = nodes[e["to"]]
+			from.face_toward(to.position - from.position)
+			from.gesture(0.22, 2.2)       # a fighter's second pose is the strike
+			var txt: String = (("%d!" % e["dmg"]) if e["solid"] else str(e["dmg"])) if e["hit"] else "miss"
 			var tw := create_tween()
+			tw.tween_interval(0.2)
+			tw.tween_callback(_flash.bind(from.position, e["ranged"]))
+			tw.tween_callback(_float.bind(to.position, txt, Color(1, 0.3, 0.2) if e["hit"] else Color(0.9, 0.9, 0.9)))
 			tw.tween_property(to, "modulate", Color(2, 0.6, 0.6) if e["hit"] else Color(1, 1, 1), 0.08)
 			tw.tween_property(to, "modulate", Color(1, 1, 1), 0.2)
 			tw.tween_interval(0.25)

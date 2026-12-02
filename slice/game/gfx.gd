@@ -18,24 +18,6 @@ static func canvas_tex(tex_name: String) -> CanvasTexture:
 	return t
 
 
-## People sheets (render_people.py): 12 x 8 cells of 224 x 256 at 2x, feet at
-## (112, 236); drawn at half scale with mipmaps. Row = facing, column 0 = standing.
-const PERSON_CELL := Vector2(224, 256)
-const PERSON_FOOT := Vector2(112, 236)
-
-
-static func person_sprite(tex_name: String, facing: int) -> Sprite2D:
-	var sp := Sprite2D.new()
-	sp.texture = canvas_tex(tex_name)
-	sp.hframes = 12
-	sp.vframes = 8
-	sp.scale = Vector2(0.5, 0.5)
-	sp.offset = PERSON_CELL / 2.0 - PERSON_FOOT
-	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	sp.frame = facing * 12
-	return sp
-
-
 static func make_tileset() -> TileSet:
 	var ts := TileSet.new()
 	ts.tile_shape = TileSet.TILE_SHAPE_ISOMETRIC
