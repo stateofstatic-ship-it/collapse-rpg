@@ -1,0 +1,772 @@
+{
+ "arlo": {
+  "idle": {
+   "ch": 256,
+   "cols": 6,
+   "cw": 124,
+   "file": "",
+   "first": 0,
+   "fx": 61,
+   "fy": 225,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 74,
+    "fx": 33,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "cans": {
+  "idle": {
+   "ch": 260,
+   "cols": 6,
+   "cw": 196,
+   "file": "",
+   "first": 0,
+   "fx": 98,
+   "fy": 226,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 90,
+    "fx": 40,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 256,
+   "cols": 11,
+   "cw": 172,
+   "file": "_walk",
+   "first": 0,
+   "fx": 84,
+   "fy": 221,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 94,
+    "fx": 47,
+    "fy": 28
+   }
+  }
+ },
+ "child": {
+  "idle": {
+   "ch": 212,
+   "cols": 6,
+   "cw": 120,
+   "file": "",
+   "first": 0,
+   "fx": 60,
+   "fy": 193,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 66,
+    "fx": 25,
+    "fy": 27
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   "_body",
+   "_outfit"
+  ],
+  "rows": 8
+ },
+ "dell": {
+  "idle": {
+   "ch": 248,
+   "cols": 6,
+   "cw": 128,
+   "file": "",
+   "first": 0,
+   "fx": 63,
+   "fy": 226,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 66,
+    "fx": 27,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "driver": {
+  "idle": {
+   "ch": 236,
+   "cols": 6,
+   "cw": 112,
+   "file": "",
+   "first": 0,
+   "fx": 55,
+   "fy": 215,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 68,
+    "fx": 28,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "elder": {
+  "idle": {
+   "ch": 240,
+   "cols": 6,
+   "cw": 308,
+   "file": "",
+   "first": 0,
+   "fx": 154,
+   "fy": 210,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 98,
+    "fx": 46,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   "_body",
+   "_outfit"
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 244,
+   "cols": 11,
+   "cw": 160,
+   "file": "_walk",
+   "first": 0,
+   "fx": 80,
+   "fy": 208,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 92,
+    "fx": 47,
+    "fy": 28
+   }
+  }
+ },
+ "hank": {
+  "idle": {
+   "ch": 252,
+   "cols": 6,
+   "cw": 112,
+   "file": "",
+   "first": 0,
+   "fx": 56,
+   "fy": 225,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 70,
+    "fx": 31,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "hero_f": {
+  "idle": {
+   "ch": 228,
+   "cols": 12,
+   "cw": 140,
+   "file": "",
+   "first": 0,
+   "fx": 70,
+   "fy": 197,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 84,
+    "fx": 38,
+    "fy": 28
+   }
+  },
+  "kind": "walk",
+  "layers": [
+   "_body",
+   "_outfit",
+   "_item"
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 228,
+   "cols": 12,
+   "cw": 140,
+   "file": "",
+   "first": 1,
+   "fx": 70,
+   "fy": 197,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 84,
+    "fx": 38,
+    "fy": 28
+   }
+  }
+ },
+ "hero_m": {
+  "idle": {
+   "ch": 252,
+   "cols": 12,
+   "cw": 168,
+   "file": "",
+   "first": 0,
+   "fx": 84,
+   "fy": 217,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 96,
+    "fx": 48,
+    "fy": 28
+   }
+  },
+  "kind": "walk",
+  "layers": [
+   "_body",
+   "_outfit",
+   "_item"
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 252,
+   "cols": 12,
+   "cw": 168,
+   "file": "",
+   "first": 1,
+   "fx": 84,
+   "fy": 217,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 96,
+    "fx": 48,
+    "fy": 28
+   }
+  }
+ },
+ "hero_n": {
+  "idle": {
+   "ch": 240,
+   "cols": 12,
+   "cw": 152,
+   "file": "",
+   "first": 0,
+   "fx": 75,
+   "fy": 206,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 90,
+    "fx": 42,
+    "fy": 28
+   }
+  },
+  "kind": "walk",
+  "layers": [
+   "_body",
+   "_outfit",
+   "_item"
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 240,
+   "cols": 12,
+   "cw": 152,
+   "file": "",
+   "first": 1,
+   "fx": 75,
+   "fy": 206,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 90,
+    "fx": 42,
+    "fy": 28
+   }
+  }
+ },
+ "hollis": {
+  "idle": {
+   "ch": 276,
+   "cols": 6,
+   "cw": 124,
+   "file": "",
+   "first": 0,
+   "fx": 61,
+   "fy": 243,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 76,
+    "fx": 34,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "inez": {
+  "idle": {
+   "ch": 216,
+   "cols": 6,
+   "cw": 108,
+   "file": "",
+   "first": 0,
+   "fx": 54,
+   "fy": 194,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 72,
+    "fx": 32,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "kid": {
+  "idle": {
+   "ch": 220,
+   "cols": 6,
+   "cw": 116,
+   "file": "",
+   "first": 0,
+   "fx": 58,
+   "fy": 193,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 78,
+    "fx": 35,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 220,
+   "cols": 11,
+   "cw": 144,
+   "file": "_walk",
+   "first": 0,
+   "fx": 71,
+   "fy": 188,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 80,
+    "fx": 40,
+    "fy": 28
+   }
+  }
+ },
+ "knife": {
+  "idle": {
+   "ch": 280,
+   "cols": 6,
+   "cw": 204,
+   "file": "",
+   "first": 0,
+   "fx": 102,
+   "fy": 231,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 104,
+    "fx": 52,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 264,
+   "cols": 11,
+   "cw": 172,
+   "file": "_walk",
+   "first": 0,
+   "fx": 86,
+   "fy": 228,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 98,
+    "fx": 49,
+    "fy": 28
+   }
+  }
+ },
+ "lookout": {
+  "idle": {
+   "ch": 260,
+   "cols": 6,
+   "cw": 204,
+   "file": "",
+   "first": 0,
+   "fx": 102,
+   "fy": 226,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 90,
+    "fx": 39,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 252,
+   "cols": 11,
+   "cw": 156,
+   "file": "_walk",
+   "first": 0,
+   "fx": 78,
+   "fy": 218,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 86,
+    "fx": 42,
+    "fy": 28
+   }
+  }
+ },
+ "partner": {
+  "idle": {
+   "ch": 216,
+   "cols": 6,
+   "cw": 100,
+   "file": "",
+   "first": 0,
+   "fx": 50,
+   "fy": 194,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 68,
+    "fx": 27,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   "_body",
+   "_outfit"
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 228,
+   "cols": 11,
+   "cw": 140,
+   "file": "_walk",
+   "first": 0,
+   "fx": 70,
+   "fy": 196,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 76,
+    "fx": 37,
+    "fy": 28
+   }
+  }
+ },
+ "phone": {
+  "idle": {
+   "ch": 256,
+   "cols": 6,
+   "cw": 140,
+   "file": "",
+   "first": 0,
+   "fx": 70,
+   "fy": 231,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 70,
+    "fx": 30,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "prybar": {
+  "idle": {
+   "ch": 264,
+   "cols": 6,
+   "cw": 248,
+   "file": "",
+   "first": 0,
+   "fx": 124,
+   "fy": 230,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 92,
+    "fx": 43,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 264,
+   "cols": 11,
+   "cw": 176,
+   "file": "_walk",
+   "first": 0,
+   "fx": 87,
+   "fy": 225,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 98,
+    "fx": 49,
+    "fy": 28
+   }
+  }
+ },
+ "ruth": {
+  "idle": {
+   "ch": 208,
+   "cols": 6,
+   "cw": 100,
+   "file": "",
+   "first": 0,
+   "fx": 50,
+   "fy": 185,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 68,
+    "fx": 27,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "siphon": {
+  "idle": {
+   "ch": 260,
+   "cols": 6,
+   "cw": 224,
+   "file": "",
+   "first": 0,
+   "fx": 112,
+   "fy": 224,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 90,
+    "fx": 41,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 256,
+   "cols": 11,
+   "cw": 168,
+   "file": "_walk",
+   "first": 0,
+   "fx": 83,
+   "fy": 221,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 92,
+    "fx": 46,
+    "fy": 28
+   }
+  }
+ },
+ "target": {
+  "idle": {
+   "ch": 208,
+   "cols": 1,
+   "cw": 84,
+   "file": "",
+   "first": 0,
+   "fx": 41,
+   "fy": 184,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 66,
+    "fx": 28,
+    "fy": 28
+   }
+  },
+  "kind": "static",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "teen": {
+  "idle": {
+   "ch": 216,
+   "cols": 6,
+   "cw": 108,
+   "file": "",
+   "first": 0,
+   "fx": 54,
+   "fy": 192,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 68,
+    "fx": 27,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   "_body",
+   "_outfit"
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 228,
+   "cols": 11,
+   "cw": 144,
+   "file": "_walk",
+   "first": 0,
+   "fx": 71,
+   "fy": 195,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 80,
+    "fx": 38,
+    "fy": 28
+   }
+  }
+ },
+ "teo": {
+  "idle": {
+   "ch": 248,
+   "cols": 6,
+   "cw": 148,
+   "file": "",
+   "first": 0,
+   "fx": 73,
+   "fy": 221,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 76,
+    "fx": 32,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "thief": {
+  "idle": {
+   "ch": 264,
+   "cols": 6,
+   "cw": 188,
+   "file": "",
+   "first": 0,
+   "fx": 94,
+   "fy": 217,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 100,
+    "fx": 50,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 244,
+   "cols": 11,
+   "cw": 164,
+   "file": "_walk",
+   "first": 0,
+   "fx": 81,
+   "fy": 210,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 94,
+    "fx": 48,
+    "fy": 28
+   }
+  }
+ }
+}
