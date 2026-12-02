@@ -59,8 +59,8 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   Every named neighbour is their own person (Ruth's oxygen line and card box, Arlo's
   mug, Teo's coax and tool belt, Inez's handheld, Hank's straw hat, Dell's cap,
   Hollis's shop apron) and so is everyone you can end up fighting. Each look has a
-  standing pose and a second one, with six frames between them: a gesture for a
-  neighbour, the strike for a fighter. The hero (three builds, picked by the gender
+  standing pose and a second one, six frames from the first to the second: a gesture
+  for a neighbour, the strike for a fighter. The hero (three builds, picked by the gender
   on the family screen) and anyone who moves in a fight also have an 11-frame walk
   from MakeHuman's motion-captured cycle. Sheets are 8 facings by those columns at
   twice screen size, trimmed per look (`assets/people/people.json` holds each
@@ -68,7 +68,7 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   The family are layered (skin, outfit, item) so the family screen can tint skin.
   Ground shadows are split into their own half-size sheets and normal maps are half
   size too, which keeps the sheets small without touching the colour detail.
-  `render_people.py faces` renders the dialogue-box faces, `lineup` and `portraits`
+  `render_people.py faces` renders the dialogue-box faces (512 x 600 close-ups), `lineup` and `portraits`
   make review images, `info` prints each look's height and frame fit, and `pack`
   re-packs from the cache (`tools/.people_cache`, not in git). A full render is about
   45 minutes at 48 samples as four single-threaded processes
