@@ -81,7 +81,13 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   one more item sheet over the unarmed hero (those frames are posed identically); the
   rifle takes both hands, so it has its own. The partner throws a straight right from
   a guard, the teen swings the hand that is not holding the phone, and the elder brings
-  the cane down. Something held in both hands is taken out of the body as a whole by
+  the cane down. A blow thrown by hand is wound up before it goes: the weight settles
+  on the rear foot with the hips and shoulders turned away, the foot opposite the
+  striking hand steps in, and the hips and then the shoulders come through behind the
+  arm (`lunge` with `plant`, in `jab`, `swing_fist`, `chop` and `cane_blow`); the game
+  holds the wound-up frame a moment so it reads. The Micro 9 is black and drawn a
+  quarter longer and taller than life, because at true size it is ten pixels of sprite.
+  Something held in both hands is taken out of the body as a whole by
   its own pose, so the second hand never leaves it. `people.json` lists the hero's
   weapons under `arms`. `python3 tools/people_preview.py assets/people <out dir> family`
   draws the review GIFs in `docs/art-people/` from the packed sheets, picking sheets
@@ -92,7 +98,9 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   make review images, `info` prints each look's height and frame fit, and `pack`
   re-packs from the cache (`tools/.people_cache`, not in git). A full render is about
   an hour at 48 samples as four single-threaded processes
-  (`PEOPLE_THREADS=1 PEOPLE_RESUME=1 PEOPLE_NOPACK=1`, then one `pack`). After packing, set `mipmaps/generate=true` in
+  (`PEOPLE_THREADS=1 PEOPLE_RESUME=1 PEOPLE_NOPACK=1`, then one `pack`).
+  `PEOPLE_COLS=17,18,...` renders only those columns (an attack that changed, say), and
+  `pack` leaves alone any sheet whose frames are not all in the cache. After packing, set `mipmaps/generate=true` in
   `assets/people/*.png.import` and run `godot --headless --import --path .` again.
   The old gray-box sheet (`tools/make_suburb.py`, assets/suburb.png) is only a
   fallback for kinds with no render and is left out of exports. The

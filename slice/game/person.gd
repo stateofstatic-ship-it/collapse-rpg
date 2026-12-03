@@ -17,7 +17,7 @@ extends Node2D
 
 const FPS := 11.0
 const STRIKE_FRAME := 0.075  ## seconds a strike frame shows; the wind-up and the blow are held longer
-const STRIKE_WINDUP := 1.7
+const STRIKE_WINDUP := 2.4
 const STRIKE_HOLD := 2.4
 const STRIKE_AIM := 3.0      ## a shot holds the frame before it: the sights settle
 const FALLBACK := "driver"

@@ -132,7 +132,7 @@ def strikes(spec, name, cols=4, cell=(400, 370), facing=1, slow=4):
     """Every fighter's attack, in step: three times at the game's speed, then once slowed down.
     spec: list of (look, label) or (look, label, weapon, facing). Frame times are the ones
     game/person.gd uses, taken from the first look (so keep shots with shots)."""
-    FRAME, WINDUP, HOLD, AIM = 0.075, 1.7, 2.4, 3.0
+    FRAME, WINDUP, HOLD, AIM = 0.075, 2.4, 2.4, 3.0
     spec = [(tuple(sp) + (None, facing))[:4] for sp in spec]
     rows = (len(spec) + cols - 1) // cols
     f, big = font(17), font(22)
