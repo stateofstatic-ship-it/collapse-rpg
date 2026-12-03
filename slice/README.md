@@ -81,9 +81,11 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   one more item sheet over the unarmed hero (those frames are posed identically); the
   rifle takes both hands, so it has its own. The partner throws a straight right from
   a guard, the teen swings the hand that is not holding the phone, and the elder brings
-  his stick down. Something held in both hands is taken out of the body as a whole by
+  the cane down. Something held in both hands is taken out of the body as a whole by
   its own pose, so the second hand never leaves it. `people.json` lists the hero's
-  weapons under `arms`.
+  weapons under `arms`. `python3 tools/people_preview.py assets/people <out dir> family`
+  draws the review GIFs in `docs/art-people/` from the packed sheets, picking sheets
+  the way `Person` does.
   Ground shadows are split into their own half-size sheets and normal maps are half
   size too, which keeps the sheets small without touching the colour detail.
   `render_people.py faces` renders the dialogue-box faces (512 x 600 close-ups), `lineup` and `portraits`
