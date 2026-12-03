@@ -1872,7 +1872,10 @@ def knife(h, side="R", layer="outfit"):
 def bar_in_fist(h, side="R", back=0.2, fwd=0.5, layer="outfit"):
     g, out, along, nrm, R = held_axes(h, side, 0.012)
     iron = mat("iron", flat, (0.2, 0.2, 0.22), 0.45, 0.8)
-    hold(h, side, tube("bar", [g - out * back, g + out * fwd, g + out * (fwd + 0.05) + along * 0.045], 0.012, iron, seg=8), layer)
+    # four points in a line keep the shaft straight under the smoothing (three bent the whole bar like a sabre);
+    # only the last hand's width turns into the claw
+    hold(h, side, tube("bar", [g - out * back, g + out * (fwd - 0.16), g + out * (fwd - 0.08), g + out * (fwd - 0.015),
+                               g + out * (fwd + 0.035) + along * 0.022, g + out * (fwd + 0.05) + along * 0.05], 0.012, iron, seg=8), layer)
     h.blade = np.array(out)
 
 
