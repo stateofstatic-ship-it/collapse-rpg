@@ -27,6 +27,13 @@ and someone you fight has their attack in <look>_strike.png):
             played once; people.json says which frame the blow lands on. The
             hero: standing, then one 11-frame walk cycle. People who move in a
             fight get the same walk with their hands kept as in their stance.
+            The partner, the teen and the elder have a strike sheet as well.
+The armed hero (looks hero_<n|f|m>-<pistol|rifle|tool>, listed in people.json
+under the hero as "arms"): <hero>_item_<weapon>.png is the standing pose and
+walk with the weapon in hand, drawn over the unarmed body and clothes (those
+frames are posed exactly as the unarmed ones); a rifle takes both hands, so it
+has all its layers (<hero>_<layer>_rifle.png); <hero>_<layer>_strike_<weapon>
+is the attack. A shot's "aim" is the frame the game holds before it.
 Cells are trimmed to the look's own bounding box (a strike has its own, wider
 one). Each sheet has a normal map (<name>_n.png) and the ground shadow as its
 own sheet (<name>_shadow.png), both at half size. assets/people/people.json
@@ -41,6 +48,11 @@ thing that has ended up inside the body, the clothes or a prop back out along
 the surface. "check" runs that over every frame and reports what moved and
 anything left in; "hands" renders close-ups of each hand from three sides,
 which is where a badly held thing shows (a sprite hides it).
+Something held in both hands (a rifle, a handgun with the other hand round the
+first) cannot be cleared that way: moving one wrist turns it through the other
+hand. Those poses move the whole thing out of the body themselves (placed) and
+their columns are checked, not moved (poses["held"]). An empty hand that hits
+is punch_fist, MakeHuman's own clenched fist: fist() on an empty hand is hollow.
 
 Layered looks (the hero and the family) keep skin on its own sheet as grey
 light that Gfx.skin_material maps onto the chosen skin ramp:
@@ -48,7 +60,7 @@ light that Gfx.skin_material maps onto the chosen skin ramp:
   _outfit hair, eyes, clothes and shoes (rendered with the ground shadow,
           which pack() then lifts out), with the body as a holdout so arms in
           front of the shirt cut it;
-  _item   pack and flashlight, with body and outfit as holdouts.
+  _item   pack and flashlight (or the weapon), with body and outfit as holdouts.
 Lower layers are rendered whole, so the antialiased edges of an upper layer
 always sit on opaque pixels and never leak.
 
@@ -57,7 +69,7 @@ Run: python3 -I tools/render_people.py [samples] [look ...]
      python3 -I tools/render_people.py faces [look ...]      dialogue-box faces
      python3 -I tools/render_people.py lineup [look ...]     big preview strip
      python3 -I tools/render_people.py portraits [look ...]  close-ups to review
-     python3 -I tools/render_people.py info [look ...]       heights and frame fit
+     python3 -I tools/render_people.py info [look ...]       heights and frame fit (INFO_COLS=1: by column)
      python3 -I tools/render_people.py check [look ...]      hands and props left inside bodies
      python3 -I tools/render_people.py hands [look ...]      close-ups of the hands (LINEUP_POSE=a,b,c4)
 Frames are cached in tools/.people_cache/ (not committed); a run with named
@@ -1402,7 +1414,10 @@ def wrap(h, side, r, thumb=None, ease=1.0):
 
 
 def hold(h, side, obj, layer="outfit"):
+    """Put a thing in a hand. Layer "ghost": it is never drawn; it only keeps the hand as it
+    was for the thing another sheet shows there (see build_hero)."""
     h.attach(obj, "wrist." + side, layer)
+    obj.hide_render = layer == "ghost"
     return obj
 
 
@@ -1595,7 +1610,13 @@ SOLE = (0.05, 0.05, 0.05)
 DARK = (0.12, 0.08, 0.05)
 
 
-def build_hero(variant="n"):
+HERO_ARMS = ("pistol", "rifle", "tool")       # the game's weapon ids: a Micro 9, a scoped hunting rifle, a pry bar
+
+
+def build_hero(variant="n", weapon=None):
+    """The hero, one of three builds. With a weapon (HERO_ARMS) this is the hero as they
+    fight: the same person in the same standing pose and walk with the weapon in the hand
+    that held the flashlight, and their attack with it."""
     macro = {"f": dict(gender=0.0, age=0.52, weight=0.5, muscle=0.55, height=0.5),
              "m": dict(gender=1.0, age=0.55, weight=0.55, muscle=0.62, height=0.55),
              "n": dict(gender=0.5, age=0.5, weight=0.48, muscle=0.55, height=0.52)}[variant]
@@ -1612,7 +1633,17 @@ def build_hero(variant="n"):
     finish_body(h, mat("skin_gray", skin_mh, (0.62, 0.62, 0.62), gray=True))
     backpack(h, vest, mat("pack", cloth, (0.36, 0.38, 0.2), 0.7, 0.2, 0.3), mat("strap", flat, (0.08, 0.08, 0.08), 0.7),
              pocket=mat("pack_dk", cloth, (0.27, 0.29, 0.16), 0.7, 0.2, 0.3))
-    flashlight(h, "R")
+    if weapon == "rifle":
+        hunting_rifle(h, "R", layer="item")
+    elif weapon:
+        # A handgun or a bar goes in the hand that held the flashlight. The flashlight is still
+        # there, never drawn: it keeps that hand exactly where the unarmed sheets have it (see
+        # clear_hands), so standing and walking armed is one more item layer over those sheets.
+        flashlight(h, "R", layer="ghost")
+        {"pistol": micro9, "tool": lambda h, s, layer: bar_in_fist(h, s, back=0.1, fwd=0.5, layer=layer, r=0.014)}[weapon](h, "R", layer="item")
+        h.clear_skip = {"carry": ("item",), None: ("ghost",)}
+    else:
+        flashlight(h, "R")
 
     def idle(h):
         stand(h, "standing02", mix=("standing04", 0.25))
@@ -1623,7 +1654,28 @@ def build_hero(variant="n"):
     def walk(h, ph):
         walk_pose(h, ph)
         fist(h, "R")
-    return h, {"idle": idle, "walk": walk}
+    def stood(h):           # the stance a rifle is raised from: no hands yet
+        stand(h, "standing02", mix=("standing04", 0.25))
+        stance(h, narrow=4)
+
+    def ready(h):           # a rifle takes both hands
+        port_arms(h, stood)
+
+    def ready_walk(h, ph):  # and stays in them: the legs walk under it, and the hands find it again for each step
+        ready(h)
+        carry_walk(h, ph, h.get_pose(), "LR")
+        port_hold(h)
+
+    if weapon == "rifle":
+        return h, {"idle": ready, "walk": ready_walk, "strike": [lambda h, k=k: aim_rifle(h, stood, k) for k in range(1, 7)], "hit": 4,
+                   "aimed": True, "held": ("idle", "walk", "strike")}
+    poses = {"idle": idle, "walk": walk}
+    if weapon:
+        fn = {"pistol": aim_pistol, "tool": chop}[weapon]
+        poses.update(carry=True, strike=[lambda h, k=k: fn(h, idle, k) for k in range(1, 7)], hit=4)
+        if weapon == "pistol":
+            poses.update(aimed=True, held=("strike",))
+    return h, poses
 
 
 def build_ruth():
@@ -1869,9 +1921,13 @@ def knife(h, side="R", layer="outfit"):
     h.blade = np.array(out)
 
 
-def bar_in_fist(h, side="R", back=0.2, fwd=0.5, layer="outfit"):
-    g, out, along, nrm, R = held_axes(h, side, 0.012)
+def bar_in_fist(h, side="R", back=0.2, fwd=0.5, layer="outfit", r=0.012):
+    """A pry bar through the fist. r over the bar's own 12 mm: the fist closes on a wrap of tape that thick."""
+    g, out, along, nrm, R = held_axes(h, side, r)
     iron = mat("iron", flat, (0.2, 0.2, 0.22), 0.45, 0.8)
+    if r > 0.0125:
+        hold(h, side, tube("bar_tape", [g - out * 0.06, g - out * 0.03, g + out * 0.03, g + out * 0.06], [r - 0.001, r, r, r - 0.001],
+                           mat("tape_blk", flat, (0.05, 0.05, 0.05), 0.8), seg=10), layer)
     # four points in a line keep the shaft straight under the smoothing (three bent the whole bar like a sabre);
     # only the last hand's width turns into the claw
     hold(h, side, tube("bar", [g - out * back, g + out * (fwd - 0.16), g + out * (fwd - 0.08), g + out * (fwd - 0.015),
@@ -1891,6 +1947,76 @@ def pistol(h, side="R", layer="outfit"):
     gun = mat("gun", flat, (0.08, 0.08, 0.09), 0.35, 0.7)
     hold(h, side, box("pistol_grip", g + out * 0.0, 0.011, 0.017, 0.05, gun, rot=R), layer)
     hold(h, side, box("pistol_slide", g + out * 0.055 + along * 0.05, 0.012, 0.075, 0.017, gun, rot=R), layer)
+
+
+def micro9(h, side="R", layer="item", r=0.014):
+    """A Micro 9: a small single-stack 9 mm of the 1911 pattern, steel slide over a black frame,
+    rosewood grips. The grip runs through the fist; the bore runs the way the fingers point."""
+    g, out, along, nrm, R = held_axes(h, side, r)
+    blk = mat("gun_frame", flat, (0.06, 0.06, 0.07), 0.4, 0.7)
+    steel = mat("gun_slide", flat, (0.6, 0.61, 0.63), 0.28, 0.95)
+    wood = mat("gun_grips", flat, (0.3, 0.13, 0.07), 0.5)
+    top = g + out * 0.062                      # the bore's line: a finger's width over the fist
+    hold(h, side, box("m9_grip", g - out * 0.004, 0.0095, 0.0155, 0.047, blk, rot=R), layer)
+    hold(h, side, box("m9_panels", g - out * 0.008, 0.0125, 0.0115, 0.032, wood, rot=R), layer)
+    hold(h, side, box("m9_frame", g + out * 0.046 + along * 0.024, 0.0105, 0.05, 0.007, blk, rot=R), layer)
+    hold(h, side, box("m9_slide", top + along * 0.022, 0.0115, 0.074, 0.0115, steel, rot=R, bevel=0.25), layer)
+    hold(h, side, tube("m9_barrel", [top + along * 0.09, top + along * 0.102], 0.0055, blk, seg=8), layer)
+    hold(h, side, box("m9_tang", g + out * 0.05 - along * 0.03, 0.007, 0.012, 0.005, blk, rot=R), layer)       # the beavertail over the web of the hand
+    hold(h, side, box("m9_hammer", top - along * 0.058 + out * 0.004, 0.004, 0.006, 0.008, blk, rot=R), layer)
+    hold(h, side, box("m9_rear", top - along * 0.04 + out * 0.0135, 0.006, 0.004, 0.0025, blk, rot=R, subsurf=0), layer)
+    hold(h, side, box("m9_front", top + along * 0.086 + out * 0.0135, 0.002, 0.004, 0.0025, blk, rot=R, subsurf=0), layer)
+    # the trigger guard, round the first finger's place ahead of the grip
+    hold(h, side, tube("m9_guard", [g + out * 0.04 + along * 0.02, g + out * 0.022 + along * 0.03, g + out * 0.02 + along * 0.048,
+                                    g + out * 0.04 + along * 0.058], 0.0028, blk, seg=6), layer)
+    h.muzzle = np.array(top + along * 0.102)
+
+
+def hunting_rifle(h, side="R", layer="item", r=0.014):
+    """A bolt-action hunting rifle with a scope, in a walnut stock with an upright grip.
+
+    The grip runs through the fist and the bore the way the fingers point, a hand's height
+    over it. The toe of the butt stays above the wrist: a stock that dropped further would
+    cut into the forearm of the hand on the grip. h.butt is the middle of the butt pad,
+    h.fore where the other hand takes the fore-end (h.held["L"] is its radius), h.eye where
+    the eye belongs behind the scope, h.bore and h.rifle_up the way it points and its top."""
+    g, out, along, nrm, R = held_axes(h, side, r)
+    wood = mat("walnut", flat, (0.3, 0.15, 0.07), 0.42)
+    steel = mat("blued", flat, (0.055, 0.06, 0.07), 0.32, 0.9)
+    blk = mat("scope_blk", flat, (0.03, 0.03, 0.035), 0.5, 0.3)
+    bore = g + out * 0.1
+
+    def oval(at, up, hh, hw):                   # a stock section: at along the bore, its middle `up` over the fist, half height, half width
+        return (g + along * at + out * up, out, nrm, hh, hw)
+    hold(h, side, tube("rifle_grip", [g - out * 0.054, g - out * 0.03, g, g + out * 0.03, g + out * 0.055],
+                       [r + 0.0015, r, r, r + 0.0005, r + 0.002], wood, seg=10), layer)
+    # the comb falls away to the heel, as a hunting stock's does: the cheek goes on it and the butt sits lower, in the shoulder
+    hold(h, side, sweep("rifle_butt", [oval(-0.248, 0.045, 0.043, 0.016), oval(-0.17, 0.056, 0.034, 0.017), oval(-0.06, 0.07, 0.021, 0.017),
+                                       oval(0.03, 0.082, 0.022, 0.018)], wood, seg=12), layer)
+    hold(h, side, sweep("rifle_pad", [oval(-0.265, 0.045, 0.043, 0.016), oval(-0.25, 0.045, 0.044, 0.0165)],
+                        mat("pad_blk", flat, (0.04, 0.04, 0.04), 0.9), seg=12), layer)
+    hold(h, side, sweep("rifle_fore", [oval(0.03, 0.082, 0.022, 0.018), oval(0.16, 0.083, 0.02, 0.02), oval(0.34, 0.086, 0.017, 0.018),
+                                       oval(0.4, 0.09, 0.013, 0.014)], wood, seg=12), layer)
+    hold(h, side, tube("rifle_action", [bore - along * 0.04, bore + along * 0.16], 0.0155, steel, seg=10), layer)
+    hold(h, side, tube("rifle_barrel", [bore + along * 0.15, bore + along * 0.4, bore + along * 0.6], [0.0115, 0.0095, 0.008], steel, seg=8), layer)
+    hold(h, side, box("rifle_guard", g + out * 0.059 + along * 0.062, 0.006, 0.03, 0.007, steel, rot=R), layer)     # floorplate and trigger guard, let into the stock
+    # the bolt handle, down the right side behind the action
+    hold(h, side, tube("rifle_bolt", [bore - along * 0.03 - nrm * 0.012, bore - along * 0.035 - nrm * 0.034 - out * 0.016], 0.0045, steel, seg=6), layer)
+    hold(h, side, ellipsoid("rifle_knob", bore - along * 0.036 - nrm * 0.038 - out * 0.02, 0.008, 0.008, 0.008, steel, seg=10, rings=6), layer)
+    sc = bore + out * 0.052
+    hold(h, side, tube("scope", [sc - along * 0.03, sc + along * 0.02, sc + along * 0.035, sc + along * 0.19, sc + along * 0.21, sc + along * 0.27],
+                       [0.017, 0.017, 0.0125, 0.0125, 0.02, 0.02], blk, seg=12), layer)
+    hold(h, side, box("scope_turret", sc + along * 0.11 + out * 0.012, 0.008, 0.01, 0.008, blk, rot=R), layer)
+    for at in (0.05, 0.165):
+        hold(h, side, box("scope_ring%d" % int(at * 1000), bore + along * at + out * 0.027, 0.012, 0.008, 0.017, blk, rot=R), layer)
+    h.butt = np.array(g + along * -0.265 + out * 0.045)      # 31 cm from the trigger: a short length of pull, for the smallest of the three
+    h.fore = np.array(g + along * 0.2 + out * 0.083)         # where the other hand takes the fore-end
+    h.eye = np.array(g + along * -0.13 + out * 0.152)        # where the eye sits behind the scope
+    h.muzzle = np.array(bore + along * 0.6)
+    h.bore = np.array(along)
+    h.rifle_up = np.array(out)
+    h.grip = np.array(g)
+    h.held["L"] = 0.021
 
 
 def mug(h, side="R", layer="outfit"):
@@ -2120,7 +2246,11 @@ def build_partner():
         h.look(yaw=-4, pitch=10, tilt=-4)
         h.lean(pitch=3)
         fist(h, "R", 25.0)
-    return h, {"a": pose_a, "b": pose_b, "via": [(0.4, via)]}
+
+    def base(h):
+        stand(h, "standing02", mix=("standing01", 0.3))
+        stance(h, narrow=4)
+    return h, {"a": pose_a, "b": pose_b, "via": [(0.4, via)], "strike": [lambda h, k=k: jab(h, base, k, 0.9) for k in range(1, 7)], "hit": 4}
 
 
 def build_teen():
@@ -2163,8 +2293,18 @@ def build_teen():
         h.look(yaw=24, pitch=-22, tilt=6)
         fist(h, "R")
 
+    def base(h):
+        stand(h, "standing02", mix=("standing01", 0.45))
+        stance(h, narrow=5)
+
+    def phone(h, k):        # the phone goes to her chest and stays there
+        hand_at(h, "R", "upperarm01", [(0.0, -0.22, -0.14), (0.0, -0.23, -0.15), (-0.01, -0.22, -0.17), (-0.02, -0.2, -0.2),
+                                       (-0.02, -0.2, -0.2), (-0.01, -0.22, -0.16)][k - 1], (1.0, 0.5, -0.7))
+        h.hand_to("R", palm=(0.25, 0.5, 0.83), axis=(0.6, -0.75, 0.25))
+        fist(h, "R")
+
     slab(h, "R", "phone", mat("phone", flat, (0.05, 0.05, 0.06), 0.3), face=mat("screen", emissive, (0.55, 0.75, 1.0), 1.6))
-    return h, {"a": pose_a, "b": pose_b}
+    return h, {"a": pose_a, "b": pose_b, "strike": [lambda h, k=k: swing_fist(h, base, k, 0.85, "L", phone, tight=True) for k in range(1, 7)], "hit": 4}
 
 
 def build_child():
@@ -2245,7 +2385,13 @@ def build_elder():
     g = carried(h, "R", fist_centre(h, "R", 0.013))
     d = h.D[mb.rig().index["wrist.R"]] @ h.hand_axes("R")[1]
     cane(h, "R", length=float(g[2] / max(0.5, -d[2])))
-    return h, {"a": pose_a, "b": pose_b}
+
+    def base(h):
+        stand(h, "standing02")
+        stance(h, narrow=6)
+        h.lean(pitch=7)
+        h.solve()
+    return h, {"a": pose_a, "b": pose_b, "strike": [lambda h, k=k: cane_blow(h, base, k) for k in range(1, 7)], "hit": 4}
 
 
 def build_teo():
@@ -2559,13 +2705,17 @@ def guard(h, w=0.4):
     stand(h, "fight03", mix=("standing02", w))
 
 
-def lunge(h, base, fwd=0.0, drop=0.0, step=0.0, lift=0.0, yaw=0.0, pitch=0.0, roll=0.0, lead="R", side=0.0):
+def lunge(h, base, fwd=0.0, drop=0.0, step=0.0, lift=0.0, yaw=0.0, pitch=0.0, roll=0.0, lead="R", side=0.0, hips=0.0):
     """One moment of a step in, from the fighting stance base(h) sets: the hips are fwd
     metres ahead of where they stood and drop lower, the leading foot step metres ahead
     of its place (lift off the ground while it travels) and the other foot where it was;
-    the trunk is turned yaw to the left and bent pitch forward."""
+    the trunk is turned yaw to the left and bent pitch forward. hips turns the whole body
+    to the left on its feet first (a bladed stance: the feet turn with it where they stand)."""
     base(h)
     feet = {s_: h.J("foot." + s_) for s_ in "LR"}
+    if hips:
+        h.turn("root", mb.rot("z", hips))
+        h.solve()
     h.lean(pitch=pitch, yaw=yaw, roll=roll)
     h.root_shift[:] = (side, -fwd, -drop)
     sg = 1.0 if lead == "L" else -1.0
@@ -2646,10 +2796,32 @@ def chop(h, base, k, reach=1.0, left=None):
     fist(h, "R")
 
 
-def swing_fist(h, base, k, reach=1.0):
-    """Frame k (1..6) of a wild right hand from someone who has never been taught: the
-    fist goes back, the body falls in behind it, and it lands at the end of a stumble."""
+_FIST = None
+
+
+def punch_fist(h, side):
+    """A fist that is going to hit something: the clenched hand of MakeHuman's own fighting
+    pose, which was made for these fingers. (fist() turns every joint of every finger by one
+    angle: right round a handle, but an empty hand closed that way is hollow, its fingers
+    fanned as they are at rest and its thumb out to the side, and from the front it reads
+    as a claw.)"""
+    global _FIST
+    if _FIST is None:
+        _FIST = mb.bvh_locals(os.path.join(POSES, "fight03.bvh"))
+    ix = mb.rig().index
+    wr = ix["wrist." + side]
+    for n, i in ix.items():
+        if i != wr and i in _below("wrist." + side):
+            h.L[i] = _FIST.get(n, I3)
+
+
+def swing_fist(h, base, k, reach=1.0, side="R", other=None, tight=False):
+    """Frame k (1..6) of a wild right hand (side "L": left) from someone who has never been
+    taught: the fist goes back, the body falls in behind it, and it lands at the end of a
+    stumble. other(h, k) poses the other hand if it has something to keep hold of."""
     r = reach
+    o_ = "L" if side == "R" else "R"
+    sg = 1.0 if side == "R" else -1.0
     body = [dict(fwd=-0.03, drop=0.02, yaw=-26, pitch=4),
             dict(fwd=0.07 * r, drop=0.04 * r, step=0.2 * r, lift=0.05, yaw=-12, pitch=8),
             dict(fwd=0.15 * r, drop=0.08 * r, step=0.38 * r, yaw=8, pitch=14),
@@ -2662,12 +2834,207 @@ def swing_fist(h, base, k, reach=1.0):
     lh = [((-0.06, -0.28, -0.08), (1.0, 0.4, -0.8)), ((-0.04, -0.26, -0.1), (1.0, 0.4, -0.8)),
           ((0.04, -0.16, -0.16), (1.0, 0.6, -0.5)), ((0.1, -0.04, -0.24), (1.0, 0.9, -0.2)),
           ((0.1, -0.02, -0.26), (1.0, 0.9, -0.2)), ((0.0, -0.2, -0.14), (1.0, 0.5, -0.7))][k - 1]
+    body = dict(body, yaw=sg * body["yaw"], lead=side)
     lunge(h, base, **body)
-    hand_at(h, "R", "upperarm01", arm[0], arm[1])
-    hand_at(h, "L", "upperarm01", lh[0], lh[1])
+    hand_at(h, side, "upperarm01", arm[0], arm[1])
+    if other is None:
+        hand_at(h, o_, "upperarm01", lh[0], lh[1])
+        fist(h, o_, 70.0, thumb=30.0)
+    else:
+        other(h, k)
     h.look(yaw=-0.8 * body["yaw"], pitch=-0.6 * body["pitch"])
-    fist(h, "R", 80.0, thumb=30.0)
-    fist(h, "L", 70.0, thumb=30.0)
+    if tight:
+        punch_fist(h, side)
+    else:
+        fist(h, side, 80.0, thumb=30.0)
+
+
+def jab(h, base, k, reach=1.0):
+    """Frame k (1..6) of a straight right from someone who means it: hands up and the weight
+    back, a short step, the fist out along a line from the chin with the shoulder behind it,
+    and straight back to the guard."""
+    r = reach
+    body = [dict(fwd=-0.03, drop=0.03, yaw=-14, pitch=2),
+            dict(fwd=0.05 * r, drop=0.04 * r, step=0.16 * r, lift=0.05, yaw=-8, pitch=4),
+            dict(fwd=0.13 * r, drop=0.07 * r, step=0.34 * r, yaw=12, pitch=8),
+            dict(fwd=0.19 * r, drop=0.09 * r, step=0.38 * r, yaw=32, pitch=12),
+            dict(fwd=0.17 * r, drop=0.08 * r, step=0.38 * r, yaw=18, pitch=9),
+            dict(fwd=0.07 * r, drop=0.04 * r, step=0.16 * r, lift=0.02, yaw=-4, pitch=4)][k - 1]
+    #       right wrist from the right shoulder (outward, forward, up), where the knuckles point, where the palm faces
+    arm = [((-0.05, -0.21, 0.0), (0.1, -0.35, 0.93), (1.0, -0.2, 0.0)),
+           ((-0.05, -0.23, 0.0), (0.1, -0.5, 0.86), (1.0, -0.2, 0.0)),
+           ((-0.07, -0.38, 0.04), (0.05, -0.92, 0.38), (0.75, 0.0, -0.66)),
+           ((-0.09, -0.58, 0.03), (0.0, -1.0, 0.03), (0.2, 0.0, -0.98)),
+           ((-0.07, -0.36, 0.03), (0.05, -0.9, 0.42), (0.75, 0.0, -0.66)),
+           ((-0.05, -0.23, 0.0), (0.1, -0.5, 0.86), (1.0, -0.2, 0.0))][k - 1]
+    # the other hand stays up in front of the collar bone, a hand's width off the jaw: a guard, not a hand at the chin
+    lh = [(-0.04, -0.23, 0.0), (-0.04, -0.23, 0.0), (-0.03, -0.21, -0.01), (-0.02, -0.19, -0.02), (-0.03, -0.21, -0.01), (-0.04, -0.23, 0.0)][k - 1]
+    lunge(h, base, **body)
+    hand_at(h, "R", "upperarm01", arm[0], (1.0, 0.25, -0.85))
+    h.hand_to("R", fingers=arm[1], palm=arm[2], lead="fingers")
+    hand_at(h, "L", "upperarm01", lh, (1.0, 0.2, -0.9))
+    h.hand_to("L", fingers=(-0.1, -0.4, 0.9), palm=(-1.0, -0.2, 0.0))
+    h.look(yaw=-0.8 * body["yaw"], pitch=-0.5 * body["pitch"])
+    punch_fist(h, "R")
+    punch_fist(h, "L")
+
+
+def cane_blow(h, base, k, reach=0.5):
+    """Frame k (1..6) of an old man bringing his stick down: it goes up over his shoulder,
+    he takes the one short step he trusts, and it comes over like an axe, his arm long behind
+    it. The stick runs the way the fingers point (cane), so the arm's line is the blow's."""
+    r = reach
+    body = [dict(fwd=-0.03, drop=0.01, yaw=-16, pitch=-6),
+            dict(fwd=0.05 * r, drop=0.04 * r, step=0.2 * r, lift=0.04, yaw=-10, pitch=-3),
+            dict(fwd=0.15 * r, drop=0.09 * r, step=0.42 * r, yaw=2, pitch=5),
+            dict(fwd=0.21 * r, drop=0.12 * r, step=0.45 * r, yaw=14, pitch=13),
+            dict(fwd=0.21 * r, drop=0.13 * r, step=0.45 * r, yaw=20, pitch=19),
+            dict(fwd=0.09 * r, drop=0.05 * r, step=0.2 * r, lift=0.02, yaw=6, pitch=6)][k - 1]
+    #       right wrist from the right shoulder (outward, forward, up), where the stick points, elbow
+    arm = [((0.1, 0.0, 0.2), (-0.1, 0.62, 0.78), (1.0, 0.6, -0.4)),
+           ((0.12, -0.08, 0.23), (-0.08, 0.42, 0.9), (1.0, 0.4, -0.6)),
+           ((0.08, -0.3, 0.18), (0.0, -0.6, 0.8), (1.0, 0.2, -0.8)),
+           ((0.0, -0.39, 0.05), (0.04, -0.91, 0.41), (1.0, 0.2, -0.8)),
+           ((-0.06, -0.36, -0.2), (0.1, -0.86, -0.5), (1.0, 0.3, -0.7)),
+           ((0.03, -0.26, -0.24), (0.06, -0.6, -0.8), (1.0, 0.4, -0.7))][k - 1]
+    lh = [((0.1, -0.18, -0.2), (1.0, 0.4, -0.7)), ((0.12, -0.16, -0.2), (1.0, 0.4, -0.7)), ((0.14, -0.08, -0.22), (1.0, 0.6, -0.5)),
+          ((0.16, 0.02, -0.22), (1.0, 0.8, -0.3)), ((0.16, 0.04, -0.22), (1.0, 0.8, -0.3)), ((0.12, -0.1, -0.22), (1.0, 0.5, -0.6))][k - 1]
+    lunge(h, base, **body)
+    hand_at(h, "R", "upperarm01", arm[0], arm[2])
+    h.hand_to("R", fingers=arm[1], bend=40.0)
+    hand_at(h, "L", "upperarm01", lh[0], lh[1])
+    h.look(yaw=-0.8 * body["yaw"], pitch=-0.5 * body["pitch"])
+    fist(h, "R")
+    fist(h, "L", 35.0)
+
+
+def aim_pistol(h, base, k):
+    """Frame k (1..6) of a shot from a handgun in the right hand, the left closed over it:
+    1 it comes up off the leg and the other hand meets it, 2 both push out, 3 arms long and
+    the sights at the eye, 4 the shot (the muzzle kicks up, the elbows give), 5 back on,
+    6 down to a low ready. The feet take a short brace: left foot forward, knees soft."""
+    body = [dict(fwd=0.0, drop=0.02, step=0.06, lift=0.03, yaw=-6, pitch=3),
+            dict(fwd=0.03, drop=0.045, step=0.16, yaw=-10, pitch=6),
+            dict(fwd=0.04, drop=0.05, step=0.16, yaw=-12, pitch=8),
+            dict(fwd=0.025, drop=0.045, step=0.16, yaw=-12, pitch=5),
+            dict(fwd=0.04, drop=0.05, step=0.16, yaw=-12, pitch=8),
+            dict(fwd=0.02, drop=0.03, step=0.1, yaw=-6, pitch=5)][k - 1]
+    #      the right wrist from the right shoulder (outward, forward, up), where the bore points
+    arm = [((-0.12, -0.22, -0.2), (0.0, -0.8, -0.6)),
+           ((-0.14, -0.38, -0.04), (0.0, -0.97, -0.24)),
+           ((-0.15, -0.55, 0.08), (0.0, -1.0, 0.0)),
+           ((-0.15, -0.5, 0.12), (0.0, -0.96, 0.28)),
+           ((-0.15, -0.55, 0.08), (0.0, -1.0, 0.0)),
+           ((-0.13, -0.36, -0.14), (0.0, -0.82, -0.57))][k - 1]
+    lunge(h, base, lead="L", **body)
+    s = h.J("upperarm01.R")
+
+    k_ = arm_scale(h)
+    ix = mb.rig().index
+    _c, along, across, nrm = h.hand_axes("R")
+    h.held["L"] = 0.034                     # the other hand closes round the first hand's fingers, not round the grip
+
+    def place(shift):
+        h.arm_ik("R", np.array((s[0] - arm[0][0] * k_, s[1] + arm[0][1] * k_, s[2] + arm[0][2] * k_)) + shift, pole=(-1.0, 0.25, -0.85))
+        h.hand_to("R", fingers=arm[1], axis=(0.0, 0.0, 1.0), lead="fingers")
+        fist(h, "R")
+        # the other hand closes round the first, on the same grip: its palm on the side the first hand's fingertips
+        # reach, its fingers over theirs round the front, a finger's width lower and canted a little forward
+        D = h.D[ix["wrist.R"]]
+        at = fist_now(h, "R") - D @ np.array(across) * 0.008
+        d = _unit(D @ (np.array(across) * 0.97 + np.array(along) * 0.26))
+        fist_on(h, "L", at, d, (1.0, 0.25, -0.85), palm=-(D @ np.array(nrm)))
+        wrap(h, "L", h.held["L"], thumb=4.0)        # its thumb lies forward along the frame, under the other
+    placed(h, "RL", place)
+    h.look(yaw=-0.9 * body["yaw"], pitch=-0.4 * body["pitch"] + (4.0 if k in (3, 4, 5) else 0.0))
+
+
+def arm_scale(h):
+    """How long this person's arm is against the one the two-handed holds were posed on."""
+    ix = mb.rig().index
+    return float(np.linalg.norm(h.h0[ix["lowerarm01.R"]] - h.h0[ix["upperarm01.R"]])
+                 + np.linalg.norm(h.h0[ix["wrist.R"]] - h.h0[ix["lowerarm01.R"]])) / 0.443
+
+
+def rifle_to(h, bore, butt=None, grip=None, sight=None, pole=(1.0, 0.35, -0.75), left=((1.0, 0.1, -0.7), 30.0)):
+    """Hold a rifle (hunting_rifle) in both hands, pointing along bore. Where it is: the
+    middle of its butt at `butt`, or the right fist at `grip`, both from the right shoulder
+    (outward, forward, up, for the smallest of the three and scaled to a longer arm); or with sight=(back, up) the scope in front of the right eye,
+    where the head is now, moved that far for a recoil. The right hand has the grip; if that
+    leaves the hand or the rifle in the body the whole rifle moves out, still pointing the
+    same way. The left hand then closes on the fore-end where it is, from underneath: left
+    is (where its elbow leans, how far the palm is turned to the near side so that the
+    fingers come up the far side)."""
+    b = _unit(bore)
+    h.solve()
+    s = h.J("upperarm01.R")
+    if sight is not None:
+        pt, T = h.eye, on_head(h, "lidR") + np.array((0.0, sight[0], sight[1]))
+    else:
+        pt, at = (h.butt, butt) if grip is None else (h.grip, grip)
+        k = arm_scale(h)
+        T = np.array((s[0] - at[0] * k, s[1] + at[1] * k, s[2] + at[2] * k))
+
+    def place(shift):
+        bring(h, "R", pt, T + shift, pole,
+              turn=lambda: h.hand_to("R", fingers=b, axis=(0.0, 0.0, 1.0), bend=58.0, lead="fingers"), n=6)
+        fist(h, "R")
+        D = h.D[mb.rig().index["wrist.R"]]
+        d = _unit(D @ h.bore)                   # where it really points, the wrist having its limits
+        up = _unit(D @ h.rifle_up)
+        t = math.radians(left[1])
+        fist_on(h, "L", carried(h, "R", h.fore), d, left[0], palm=up * math.cos(t) + np.cross(up, d) * math.sin(t))
+        wrap(h, "L", h.held["L"], ease=0.86)        # the fingertips stop on the side of the fore-end, short of the barrel
+    placed(h, "RL", place)
+
+
+def port_arms(h, base):
+    """A rifle carried in both hands across the front: the right hand on the grip over the
+    belt, the muzzle up past the left shoulder, pointing at nobody."""
+    base(h)
+    h.turn("root", mb.rot("z", -8.0))
+    h.lean(yaw=-6)
+    h.look(yaw=12)
+    port_hold(h)
+
+
+def port_hold(h):
+    """The hands of port_arms, for wherever the trunk is now (a walk moves it under them)."""
+    rifle_to(h, (0.6, -0.45, 0.66), grip=(-0.13, -0.22, -0.17), pole=(1.0, 0.5, -0.6), left=((1.0, 0.3, -0.8), 20.0))
+
+
+def aim_rifle(h, base, k):
+    """Frame k (1..6) of a shot from a rifle carried at port arms (base stands the body):
+    1 the muzzle starts down as the grip comes up, 2 the butt meets the shoulder, 3 mounted,
+    the eye behind the scope, 4 the shot (the shoulder rocks back, the muzzle lifts), 5 back
+    on, 6 down off the shoulder. The body stands bladed behind it: left foot forward, the
+    right shoulder back and lifted into the butt, the head down on the stock."""
+    body = [dict(fwd=0.0, drop=0.02, step=0.08, lift=0.03, hips=-16, yaw=-16, pitch=3),
+            dict(fwd=0.03, drop=0.04, step=0.2, hips=-24, yaw=-26, pitch=6),
+            dict(fwd=0.04, drop=0.05, step=0.2, hips=-26, yaw=-30, pitch=8),
+            dict(fwd=0.015, drop=0.045, step=0.2, hips=-26, yaw=-30, pitch=3),
+            dict(fwd=0.04, drop=0.05, step=0.2, hips=-26, yaw=-30, pitch=8),
+            dict(fwd=0.02, drop=0.03, step=0.12, hips=-18, yaw=-20, pitch=5)][k - 1]
+    lunge(h, base, lead="L", **body)
+    turn = -(body["hips"] + body["yaw"])
+    if k in (2, 3, 4, 5):
+        m = 0.75 if k == 2 else 1.0
+        h.turn("clavicle.R", mb.rot("y", SHRUG * m))
+        h.look(yaw=turn - 4.0, pitch=14.0 * m, tilt=-17.0 * m)
+        if k == 2:
+            rifle_to(h, (0.06, -0.98, 0.14), sight=(0.0, -0.025), pole=(1.0, 0.25, -0.35))
+        else:
+            rifle_to(h, (0.0, -0.99, 0.13) if k == 4 else (0.0, -1.0, 0.0), sight=(0.012, 0.004) if k == 4 else (0.0, 0.0),
+                     pole=(1.0, 0.2, -0.2))
+    else:
+        h.look(yaw=turn * 0.9, pitch=2.0)
+        if k == 1:
+            rifle_to(h, (0.36, -0.78, 0.5), grip=(-0.1, -0.25, -0.1), pole=(1.0, 0.4, -0.5), left=((1.0, 0.3, -0.8), 20.0))
+        else:
+            rifle_to(h, (0.25, -0.9, 0.35), grip=(-0.08, -0.26, -0.13), pole=(1.0, 0.4, -0.5), left=((1.0, 0.3, -0.8), 20.0))
+
+
+SHRUG = 10.0
 
 
 def blends(pose_a, pose_b, ts):
@@ -3024,6 +3391,14 @@ CAST = {
 }
 
 
+for _v in "nfm":           # the hero as they fight, one per weapon: listed in people.json under the hero ("arms")
+    for _w in HERO_ARMS:
+        # carry: what is drawn over the unarmed hero while they stand and walk armed. "item": only the weapon
+        # in the hand; "all": the whole figure (a rifle takes both hands, so the pose is its own)
+        CAST["hero_%s-%s" % (_v, _w)] = dict(build=lambda v=_v, w=_w: build_hero(v, w), layered=True, of="hero_" + _v, arm=_w,
+                                             carry="all" if _w == "rifle" else "item")
+
+
 FACES = ["ruth", "arlo", "teo", "inez", "hank", "dell", "hollis", "driver", "partner", "teen", "child", "elder",
          "hero_f", "hero_m", "hero_n"]
 
@@ -3130,7 +3505,8 @@ class Clear:
     neck. A sheet (an apron, a brim, a strap) encloses nothing: there the test is whether
     the hand straddles it."""
 
-    def __init__(self, h):
+    def __init__(self, h, skip=()):
+        """skip: layers whose held things are left out of the test (see clear_hands)."""
         global RAYS
         RAYS = RAYS or _ray_dirs()
         self.h = h
@@ -3164,8 +3540,8 @@ class Clear:
                 if len(idx):
                     pts.append((p, idx[::max(1, len(idx) // 240)]))
             props = []
-            for obj, bi, rest, _layer in h.props:
-                if not sa[bi]:
+            for obj, bi, rest, layer in h.props:
+                if not sa[bi] or layer in skip:
                     continue
                 me = obj.data
                 v = np.array([x.co[:] for x in me.vertices], float)
@@ -3313,15 +3689,70 @@ class Clear:
         return rep
 
 
-def clear_hands(h):
+def clear_hands(h, mode=None, only=None):
     """Take the hands of the pose solved now out of the body (see Clear). Looks whose hands
-    belong in something say so with h.buried = "LR"."""
+    belong in something say so with h.buried = "LR".
+
+    mode picks what counts as held: h.clear_skip = {mode: layers left out}. An armed hero
+    standing or walking ("carry") is tested with the flashlight of the unarmed sheets, not
+    the weapon, so the hands come out exactly where those sheets have them and the weapon's
+    layer can be drawn over them; the weapon itself is then checked without moving anything
+    (carry_depth). Mode "set" moves nothing and reports what is left in (see frames_for)."""
     if not hasattr(h, "parts"):
         return {}
-    if getattr(h, "_clear", None) is None:
-        h._clear = Clear(h)
-    sides = "".join(s_ for s_ in "LR" if s_ not in getattr(h, "buried", ""))
+    cache = h.__dict__.setdefault("_clears", {})
+    if mode == "set":       # both hands are on one thing and the pose has cleared it (placed): look, do not move
+        rep = {}
+        for s_ in "LR":
+            w = hand_depth(h, s_)
+            if w is not None:
+                rep[s_] = (w[0], w[0], w[2])
+        return rep
+    if mode not in cache:
+        cache[mode] = Clear(h, tuple(getattr(h, "clear_skip", {}).get(mode, ())))
+    h._clear = cache[mode]
+    sides = "".join(s_ for s_ in (only or "LR") if s_ not in getattr(h, "buried", ""))
     return h._clear.resolve(sides) if sides else {}
+
+
+def hand_depth(h, side):
+    """(depth, the way out, in what) for the deepest point of side's hand, or of what it
+    holds, in the body in the pose solved now; None if it is clear (or nothing is built)."""
+    if os.environ.get("PEOPLE_NOCLEAR") or not all(p.obj is not None for p in getattr(h, "parts", {"": h}).values()):
+        return None
+    cache = h.__dict__.setdefault("_clears", {})
+    if None not in cache:
+        cache[None] = Clear(h, tuple(getattr(h, "clear_skip", {}).get(None, ())))
+    h.solve()
+    cache[None].build()
+    w = cache[None].worst(side)
+    return None if w is None or w[0] < 0.003 else w
+
+
+def placed(h, side, place, tries=10):
+    """Run place(shift), which puts side's hand somewhere and turns it, until the hand and
+    what it holds are out of the body: each try is moved by the way out the last one found.
+    side "RL": both hands are on one thing, which place() moves as a whole.
+    For a pose where the hand's direction matters (a rifle, a pistol with the other hand
+    closed over it): the pass put() makes on every column moves the wrist and lets the hand
+    swing with the forearm, which would turn a rifle through the left hand's grip."""
+    shift = np.zeros(3)
+    best = last = None
+    for i in range(tries):
+        place(shift)
+        ws = [w for w in (hand_depth(h, s_) for s_ in side) if w is not None]
+        if not ws:
+            return shift
+        w = max(ws, key=lambda w_: w_[0])
+        if best is None or w[0] < best[0]:
+            best = (w[0], shift.copy())
+        way = np.asarray(w[1], float)
+        if last is not None and float(np.dot(way, last)) < -0.3:
+            way = np.array((0.0, -1.0, 0.0))    # caught between two things that push it back and forth (a strap, the vest under it): out in front clears both
+        last = np.asarray(w[1], float)
+        shift = shift + way * (w[0] + 0.006)
+    place(best[1])
+    return best[1]
 
 
 def key(h, fn):
@@ -3331,15 +3762,29 @@ def key(h, fn):
 
 
 def put(h, fr):
-    """Pose h as one sheet column and stand it on the ground."""
-    L, shift = fr if isinstance(fr, tuple) else (fr, None)
+    """Pose h as one sheet column and stand it on the ground. A column is a pose, or
+    (pose, where the root sits) or (pose, root, clearance mode)."""
+    L, shift, mode = (tuple(fr) + (None, None))[:3] if isinstance(fr, tuple) else (fr, None, None)
     h.set_pose(L)
     h.root_shift[:] = 0
     if shift is not None:
         h.root_shift[:] = shift
-    rep = {} if os.environ.get("PEOPLE_NOCLEAR") else clear_hands(h)
+    rep = {} if os.environ.get("PEOPLE_NOCLEAR") else clear_hands(h, mode)
     h.apply()
     return rep
+
+
+def carry_depth(h):
+    """How deep (m) the weapon an armed hero carries sits in the body in the pose applied
+    now, and in what. Nothing is moved: the hands stay where the unarmed sheets have them."""
+    cache = h.__dict__.setdefault("_clears", {})
+    if None not in cache:
+        cache[None] = Clear(h, tuple(getattr(h, "clear_skip", {}).get(None, ())))
+    c = cache[None]
+    h.solve()
+    c.build()
+    w = c.worst("R")
+    return (0.0, "") if w is None else (float(w[0]), w[2])
 
 
 def along(h, keys, t):
@@ -3355,35 +3800,75 @@ def along(h, keys, t):
     return keys[-1][1]
 
 
+def layout(poses, walk=None):
+    """{animation: (first column, count)} in the order the columns are rendered.
+
+    The hero: the standing pose, the walk, and for an armed hero the attack. Someone you
+    fight: the stance, the attack, the walk. A neighbour or one of the family: the gesture
+    (pose "a" to pose "b"), then the walk and the attack if they have them (the attack
+    last, so adding one leaves the columns already rendered where they were)."""
+    if "static" in poses:
+        return {"idle": (0, 1)}
+    ns = len(poses.get("strike", ()))
+    if "walk" in poses:
+        a = {"idle": (0, 1), "walk": (1, WALK)}
+        if ns:
+            a["strike"] = (1 + WALK, ns)
+        return a
+    if "b" not in poses:
+        a = {"idle": (0, 1), "strike": (1, ns)}
+        if walk:
+            a["walk"] = (1 + ns, WALK)
+        return a
+    a = {"idle": (0, len(FIDGET))}
+    n = len(FIDGET)
+    if walk:
+        a["walk"] = (n, WALK)
+        n += WALK
+    if ns:
+        a["strike"] = (n, ns)
+    return a
+
+
 def frames_for(h, poses, walk=None):
-    """The sheet's columns as poses: the standing pose and what follows it, then (walk =
-    which arms keep their standing pose) one walk cycle.
+    """The sheet's columns as poses, in the order layout() gives: the standing pose and
+    what follows it, one walk cycle (walk = which arms keep their standing pose), an attack.
 
     A neighbour's columns run from pose "a" to pose "b" at the FIDGET times, through any
     "via" keys [(time, pose)] that steer a hand round the body; the game plays them out
-    and back. A fighter with "strike" has one pose per column instead (wind-up, swing,
-    hit, follow-through, recovery), which the game plays once, forward."""
-    out = []
+    and back. A "strike" is one pose per column (wind-up, swing, hit, follow-through,
+    recovery), which the game plays once, forward. An armed hero's standing pose and walk
+    are cleared as the unarmed sheets were ("carry", see clear_hands). poses["held"] names
+    the animations whose poses keep both hands on one thing and take it out of the body
+    themselves (placed): their columns are checked but not moved ("set")."""
     if "static" in poses:
         return [None]
+    out = {}
+    held = poses.get("held", ())
     if "walk" in poses:
+        mode = "carry" if poses.get("carry") else "set" if "walk" in held else None
         poses["idle"](h)
-        out.append(h.get_pose())
+        out["idle"] = [(h.get_pose(), None, mode)]
+        out["walk"] = []
         for k in range(WALK):
             poses["walk"](h, k / WALK)
-            out.append(h.get_pose())
+            out["walk"].append((h.get_pose(), None, mode))
     else:
         ka = key(h, poses["a"])
-        if "strike" in poses:
-            out = [ka] + [key(h, fn) for fn in poses["strike"]]
-        else:
+        if "b" in poses:
             keys = [(0.0, ka)] + [(t, key(h, fn)) for t, fn in poses.get("via", [])] + [(1.0, key(h, poses["b"]))]
-            out = [along(h, keys, t) for t in FIDGET]
+            out["idle"] = [along(h, keys, t) for t in FIDGET]
+        else:
+            out["idle"] = [ka]
         if walk:
+            out["walk"] = []
             for k in range(WALK):
                 carry_walk(h, k / WALK, ka[0], walk)
-                out.append(h.get_pose())
-    return out
+                out["walk"].append(h.get_pose())
+    if "strike" in poses:
+        out["strike"] = [key(h, fn) + (("set",) if "strike" in held else ()) for fn in poses["strike"]]
+    order = sorted(layout(poses, walk).items(), key=lambda kv: kv[1][0])
+    return [fr for an, _span in order for fr in out[an]]
 
 
 def suffixes(name, lo=None):
@@ -3424,11 +3909,16 @@ def render_look(name):
     cols = [int(c) for c in os.environ.get("PEOPLE_COLS", "").split(",") if c] or range(len(frames))
     cols = [c for c in cols if c < len(frames)]
     rows = [int(c) for c in os.environ.get("PEOPLE_ROWS", "").split(",") if c] or range(ROWS)
+    anims = layout(poses, CAST[name].get("walk"))
+    armed = bool(CAST[name].get("of"))
+    carry = set(range(anims["strike"][0])) if armed and poses.get("carry") else set()
     for col in cols:
         put(h, frames[col])
         for f in rows:
             ROOT_OBJ.rotation_euler = (0, 0, facing_angle(f))
             for suffix, vis, holdout, shadow in passes_for(name, lo):
+                if col in carry and suffix != "_item":
+                    continue        # body and clothes are the unarmed sheets': only what is carried differs
                 for LL, objs in lo.items():
                     for o in objs:
                         o.hide_render = LL not in vis
@@ -3451,16 +3941,19 @@ def render_look(name):
                 scene.view_layers[0].material_override = nmat
                 bpy.ops.render.render(write_still=True)
         print("rendered", name, "col", col, flush=True)
-    kind = "walk" if "walk" in poses else ("static" if "static" in poses else ("strike" if "strike" in poses else "fidget"))
-    meta = {"layers": [p[0] for p in passes_for(name, lo)], "kind": kind, "cell": [CELL_W, CELL_H]}
-    if kind == "strike":
-        meta.update(strike=len(poses["strike"]), hit=int(poses.get("hit", len(poses["strike"]) // 2 + 1)))
+    kind = "armed" if armed else ("walk" if "walk" in poses else ("static" if "static" in poses else ("fidget" if "b" in poses else "strike")))
+    meta = {"layers": [p[0] for p in passes_for(name, lo)], "kind": kind, "cell": [CELL_W, CELL_H],
+            "anims": {k: list(v) for k, v in anims.items()}}
+    if "strike" in poses:
+        meta.update(strike=len(poses["strike"]), hit=int(poses.get("hit", len(poses["strike"]) // 2 + 1)), aimed=bool(poses.get("aimed")))
     json.dump(meta, open(os.path.join(CACHE, name + ".json"), "w"))
 
 
 def anims_for(name, meta):
     """name -> (first column, count). The hero's sheet is the standing pose then the walk;
     someone you fight has their stance, then the strike, then the walk."""
+    if "anims" in meta:
+        return {k: tuple(v) for k, v in sorted(meta["anims"].items(), key=lambda kv: kv[1][0])}
     kind = meta["kind"]
     if kind == "walk":
         return {"idle": (0, 1), "walk": (1, WALK)}
@@ -3519,7 +4012,15 @@ def pack(name):
     anims = anims_for(name, meta)
     # group the columns into sheets: the hero's walk shares the standing sheet; a strike and
     # a walk of one's own get their own, each trimmed to what it needs
-    if meta["kind"] == "walk":
+    out_name, arm = name, CAST[name].get("arm")
+    only = {}
+    if arm:
+        # an armed hero: what they carry while standing and walking is one more item sheet over the
+        # unarmed hero's body and clothes; the attack is whole (all layers), named for the weapon
+        out_name = CAST[name]["of"]
+        sheets = {"_" + arm: list(range(1 + WALK)), "_strike_" + arm: list(range(anims["strike"][0], sum(anims["strike"])))}
+        only = {"_" + arm: ["_item"] if CAST[name]["carry"] == "item" else meta["layers"]}
+    elif meta["kind"] == "walk":
         sheets = {"": list(range(1 + WALK))}
     else:
         sheets = {"": list(range(*[anims["idle"][0], anims["idle"][0] + anims["idle"][1]]))}
@@ -3530,7 +4031,7 @@ def pack(name):
     os.makedirs(OUT_DIR, exist_ok=True)
     for file, cols in sheets.items():
         layers = {}
-        for suf in meta["layers"]:
+        for suf in only.get(file, meta["layers"]):
             layers[suf] = _load_cells(name, suf, cols)
             if layers[suf] is None:
                 return None
@@ -3598,26 +4099,35 @@ def pack(name):
                 ref = np.percentile(lum[solid], 99) if solid.any() else 255.0
                 v = np.clip(lum / ref * 255.0, 0, 255)
                 img[..., 0] = img[..., 1] = img[..., 2] = v
-            Image.fromarray(img.astype(np.uint8), "RGBA").save(os.path.join(OUT_DIR, name + suf + file + ".png"), optimize=True)
-            Image.fromarray(_half(nrm), "RGBA").save(os.path.join(OUT_DIR, name + suf + file + "_n.png"), optimize=True)
+            Image.fromarray(img.astype(np.uint8), "RGBA").save(os.path.join(OUT_DIR, out_name + suf + file + ".png"), optimize=True)
+            Image.fromarray(_half(nrm), "RGBA").save(os.path.join(OUT_DIR, out_name + suf + file + "_n.png"), optimize=True)
         dims = dict(file=file, cols=nc, cw=cw, ch=ch, fx=int(FOOT_X - x0), fy=int(FOOT_Y - y0))
-        # the shadow sheet: same columns and rows, its own trim, half size
-        sx0, sy0, scw, sch = box(shadow.values())
-        sh_img = np.zeros((sch * ROWS, scw * nc), np.float32)
-        for f in range(ROWS):
-            for k, col in enumerate(cols):
-                sh_img[f * sch:(f + 1) * sch, k * scw:(k + 1) * scw] = clear_edge(cut(shadow[(f, col)], sx0, sy0, scw, sch).astype(np.float32), 4)
-        hh = sh_img.reshape(sch * ROWS // 2, 2, scw * nc // 2, 2).mean((1, 3))
-        out = np.zeros(hh.shape + (4,), np.uint8)
-        out[..., 3] = np.clip(hh + 0.5, 0, 255).astype(np.uint8)
-        Image.fromarray(out, "RGBA").save(os.path.join(OUT_DIR, name + file + "_shadow.png"), optimize=True)
-        dims["shadow"] = dict(cw=scw // 2, ch=sch // 2, fx=(FOOT_X - sx0) // 2, fy=(FOOT_Y - sy0) // 2)
+        if shadow:
+            # the shadow sheet: same columns and rows, its own trim, half size
+            sx0, sy0, scw, sch = box(shadow.values())
+            sh_img = np.zeros((sch * ROWS, scw * nc), np.float32)
+            for f in range(ROWS):
+                for k, col in enumerate(cols):
+                    sh_img[f * sch:(f + 1) * sch, k * scw:(k + 1) * scw] = clear_edge(cut(shadow[(f, col)], sx0, sy0, scw, sch).astype(np.float32), 4)
+            hh = sh_img.reshape(sch * ROWS // 2, 2, scw * nc // 2, 2).mean((1, 3))
+            out = np.zeros(hh.shape + (4,), np.uint8)
+            out[..., 3] = np.clip(hh + 0.5, 0, 255).astype(np.uint8)
+            Image.fromarray(out, "RGBA").save(os.path.join(OUT_DIR, out_name + file + "_shadow.png"), optimize=True)
+            dims["shadow"] = dict(cw=scw // 2, ch=sch // 2, fx=(FOOT_X - sx0) // 2, fy=(FOOT_Y - sy0) // 2)
+        if file in only:
+            # drawn in place of these layers of "idle" and "walk": same columns, its own trim
+            info["carry"] = dict(dims, layers=only[file])
+            continue
         for an, (first, n) in anims.items():
             if first in cols:
                 info[an] = dict(dims, first=cols.index(first), n=n)
                 if an == "strike":
                     info[an]["hit"] = meta["hit"] - 1      # the frame the blow lands on, counted from 0
-    print("packed", name, {k: v for k, v in info.items() if k in ("idle", "strike", "walk")}, flush=True)
+                    if meta.get("aimed"):
+                        info[an]["aim"] = meta["hit"] - 2  # a shot: the frame before it is held while the sights settle
+    if arm:
+        info = {"of": out_name, "arm": arm, "carry": info["carry"], "strike": info["strike"]}
+    print("packed", name, {k: v for k, v in info.items() if k in ("idle", "strike", "walk", "carry")}, flush=True)
     return info
 
 
@@ -3625,7 +4135,15 @@ def write_index(infos):
     os.makedirs(OUT_DIR, exist_ok=True)
     p = os.path.join(OUT_DIR, "people.json")
     idx = json.load(open(p)) if os.path.exists(p) else {}
-    idx.update(infos)
+    for name, info in infos.items():
+        if "of" in info:        # an armed hero: listed under the hero, by weapon
+            continue
+        if "arms" in idx.get(name, {}):
+            info = dict(info, arms=idx[name]["arms"])
+        idx[name] = info
+    for name, info in infos.items():
+        if "of" in info and info["of"] in idx:
+            idx[info["of"]].setdefault("arms", {})[info["arm"]] = {"carry": info["carry"], "strike": info["strike"]}
     json.dump(idx, open(p, "w"), indent=1, sort_keys=True)
 
 
@@ -3806,6 +4324,11 @@ def check(names):
                     flag = "  LEFT IN" if d1 > 0.004 else ""
                     bad += bool(flag)
                     line.append("  col %2d %s: %4.1f cm in %s -> %.1f cm%s" % (col, s_, d0 * 100, what, d1 * 100, flag))
+            if isinstance(fr, tuple) and len(fr) > 2 and fr[2] == "carry":
+                d, what = carry_depth(h)
+                if d > 0.004:
+                    bad += 1
+                    line.append("  col %2d carried: %4.1f cm in %s  LEFT IN" % (col, d * 100, what))
         print("%-8s %d columns, %d moved" % (name, len(frames), len(line)), flush=True)
         for ln in line:
             print(ln, flush=True)
@@ -3824,10 +4347,11 @@ def info(names):
         h, poses = CAST[name]["build"]()
         h.build()
         lo, hi = np.array((1e9, 1e9)), np.array((-1e9, -1e9))
-        for L in frames_for(h, poses, CAST[name].get("walk")):
+        for col, L in enumerate(frames_for(h, poses, CAST[name].get("walk"))):
             if L is None:
                 continue
             put(h, L)
+            was = (lo.copy(), hi.copy())
             for f in range(ROWS):
                 ROOT_OBJ.rotation_euler = (0, 0, facing_angle(f))
                 bpy.context.view_layer.update()
@@ -3839,6 +4363,8 @@ def info(names):
                         w = np.c_[co.reshape(-1, 3), np.ones(len(me.vertices))] @ np.array(o.matrix_world).T
                         px = np.c_[FOOT_X + w[:, :3] @ R * k, FOOT_Y - w[:, :3] @ U * k]
                         lo, hi = np.minimum(lo, px.min(0)), np.maximum(hi, px.max(0))
+            if os.environ.get("INFO_COLS") and (np.any(lo < was[0] - 0.5) or np.any(hi > was[1] + 0.5)):
+                print("  col %2d widens it to x %4.0f..%4.0f  y %4.0f..%4.0f" % (col, lo[0], hi[0], lo[1], hi[1]), flush=True)
         print("%-8s height %.2f m  x %4.0f..%4.0f of %d  y %4.0f..%4.0f of %d%s" % (
             name, getattr(h, "rest_height", 0.0), lo[0], hi[0], CELL_W, lo[1], hi[1], CELL_H,
             "   OUT OF FRAME" if lo[0] < 4 or lo[1] < 4 or hi[0] > CELL_W - 4 or hi[1] > CELL_H - 4 else ""), flush=True)
@@ -3864,7 +4390,7 @@ if __name__ == "__main__":
             render_look(name)
     if MODE in ("sheets", "pack") and not os.environ.get("PEOPLE_NOPACK"):
         infos = {}
-        for name in CAST:
+        for name in (ONLY if MODE == "pack" and ONLY else CAST):
             info = pack(name)
             if info:
                 infos[name] = info

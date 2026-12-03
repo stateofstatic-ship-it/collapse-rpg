@@ -423,14 +423,15 @@ class Human:
         self.L[ua1] = self.D[self.par[ua1]].T @ R @ self.D[ua1]
         self.solve()
 
-    def hand_to(self, side, axis=None, palm=None, fingers=None, twist=0.75, bend=52.0):
+    def hand_to(self, side, axis=None, palm=None, fingers=None, twist=0.75, bend=52.0, lead=None):
         """Turn a hand in the pose solved now (character space directions; give one or two).
 
         axis is where the thumb side of the fist points (the way a handle, a mug or a blade
         held in it runs), palm where the palm faces, fingers where the knuckles point; the
-        first one given is met exactly, unless the wrist would have to bend more than `bend`
-        degrees. The roll about the forearm goes to the forearm (`twist` of it to its twist
-        bone, as a real forearm turns), the bend to the wrist."""
+        first one given (in that order, or the one `lead` names) is met exactly, unless the
+        wrist would have to bend more than `bend` degrees. The roll about the forearm goes to
+        the forearm (`twist` of it to its twist bone, as a real forearm turns), the bend to
+        the wrist."""
         self.solve()
         ix = rig().index
         wr, la1, la2 = ix["wrist." + side], ix["lowerarm01." + side], ix["lowerarm02." + side]
@@ -438,6 +439,7 @@ class Human:
         rest = {"axis": across, "palm": nrm, "fingers": along}
         want = [(k, np.asarray(v, float) / np.linalg.norm(v)) for k, v in (("axis", axis), ("palm", palm), ("fingers", fingers))
                 if v is not None]
+        want.sort(key=lambda kv: kv[0] != lead)
         (k1, w1) = want[0]
         if len(want) == 1:
             Dn = rot_between(self.D[wr] @ rest[k1], w1) @ self.D[wr]

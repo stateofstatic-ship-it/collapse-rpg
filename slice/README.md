@@ -74,6 +74,16 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   `render_people.py check` runs that over every frame and lists anything left in;
   `hands` renders close-ups of each hand, which is where a badly held thing shows.
   The family are layered (skin, outfit, item) so the family screen can tint skin.
+  The hero and the family fight too. The hero's attack follows the weapon the rules put
+  in their hands (`Person.arm`): a Micro 9 fired two-handed, a scoped bolt-action
+  hunting rifle carried at port arms and mounted with the eye behind the scope, or the
+  pry bar brought over the shoulder. A handgun or a bar while standing and walking is
+  one more item sheet over the unarmed hero (those frames are posed identically); the
+  rifle takes both hands, so it has its own. The partner throws a straight right from
+  a guard, the teen swings the hand that is not holding the phone, and the elder brings
+  his stick down. Something held in both hands is taken out of the body as a whole by
+  its own pose, so the second hand never leaves it. `people.json` lists the hero's
+  weapons under `arms`.
   Ground shadows are split into their own half-size sheets and normal maps are half
   size too, which keeps the sheets small without touching the colour detail.
   `render_people.py faces` renders the dialogue-box faces (512 x 600 close-ups), `lineup` and `portraits`

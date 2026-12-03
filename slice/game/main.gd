@@ -138,6 +138,10 @@ func _shot_later(spec: String) -> void:
 						bad += 1
 		print("TURNTEST rot=", world.rot, " tap_mismatches=", bad)
 		await get_tree().create_timer(1.0).timeout
+	if OS.has_environment("SHOT_ARM") and world != null:      # put a weapon in the hero's hands: SHOT_ARM=pistol
+		for n in world.find_children("*", "Person", true, false):
+			var armed: Person = n
+			armed.arm(OS.get_environment("SHOT_ARM"))
 	if OS.has_environment("SHOT_POSE") and world != null:
 		# every person on screen mid-walk, or holding the blow of their strike (strike, or
 		# strikeN for frame N of it) or, having no strike, their second pose

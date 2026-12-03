@@ -9,11 +9,17 @@ extends Node2D
 ## Rows are the 8 facings: 0 = screen right, then clockwise, so 2 looks at the
 ## viewer. Sheets are drawn at half size. The ground shadow is its own sheet
 ## (already half size), drawn first.
+##
+## The hero can be armed (arm): "arms" lists, per weapon, a "carry" sheet drawn in
+## place of some layers while standing and walking (a handgun or a bar is one more
+## item layer over the same body; a rifle takes both hands, so it replaces all of
+## them) and the "strike" that weapon attacks with.
 
 const FPS := 11.0
 const STRIKE_FRAME := 0.075  ## seconds a strike frame shows; the wind-up and the blow are held longer
 const STRIKE_WINDUP := 1.7
 const STRIKE_HOLD := 2.4
+const STRIKE_AIM := 3.0      ## a shot holds the frame before it: the sights settle
 const FALLBACK := "driver"
 const DEFAULT_TONE := [Color(0.3, 0.18, 0.11), Color(0.82, 0.62, 0.46)]
 
@@ -27,6 +33,7 @@ var walking := false: set = set_walking
 
 var _sprites: Array = []
 var _shadow: Sprite2D
+var _arm: Dictionary = {}    # the weapon in hand: its "carry" and "strike" sheets (see arm)
 var _anim := ""
 var _col := 0
 var _wait := 0.0             # seconds until the next idle gesture
@@ -142,39 +149,74 @@ func setup(look_name: String, face: int = 2, tone: Array = []) -> void:
 	_show(0)
 
 
+## Where an animation's frames are: the weapon's own attack if one is in hand.
+func _a(anim: String) -> Dictionary:
+	if anim == "strike" and _arm.has("strike"):
+		return _arm["strike"]
+	return info.get(anim, {})
+
+
 func _count(anim: String) -> int:
-	return int(info.get(anim, {}).get("n", 0))
+	return int(_a(anim).get("n", 0))
 
 
 func has_walk() -> bool:
 	return info.has("walk")
 
 
+## Put a weapon in this person's hands ("" for none). Standing and walking then show it
+## carried, and strike() attacks with it. A look with no sheets for that weapon (everyone
+## but the hero, so far) stays as it is.
+func arm(weapon: String) -> void:
+	var a: Dictionary = info.get("arms", {}).get(weapon, {})
+	if a == _arm:
+		return
+	_arm = a
+	var was := _anim
+	_anim = ""
+	_queue.clear()
+	_use("idle" if was == "strike" or was == "" else was)
+	_show(_col if was != "strike" else 0)
+
+
+## The sheet a layer is drawn from in this animation: the carried weapon's, for the layers it replaces.
+func _sheet(anim: String, layer: String) -> Dictionary:
+	var c: Dictionary = _arm.get("carry", {})
+	if anim != "strike" and not c.is_empty() and layer in c.get("layers", []):
+		return c
+	return _a(anim)
+
+
 func _use(anim: String) -> void:
-	if _anim == anim or not info.has(anim):
+	if _anim == anim or _a(anim).is_empty():
 		return
 	_anim = anim
-	var a: Dictionary = info[anim]
+	var a: Dictionary = _a(anim)
 	var layers: Array = info["layers"]
 	for i in _sprites.size():
 		var sp: Sprite2D = _sprites[i]
-		sp.texture = Gfx.canvas_tex("people/%s%s%s" % [look, layers[i], a["file"]])
-		sp.hframes = int(a["cols"])
+		var sh: Dictionary = _sheet(anim, layers[i])
+		sp.texture = Gfx.canvas_tex("people/%s%s%s" % [look, layers[i], sh["file"]])
+		sp.hframes = int(sh["cols"])
 		sp.vframes = int(info["rows"])
-		sp.offset = Vector2(a["cw"], a["ch"]) / 2.0 - Vector2(a["fx"], a["fy"])
-	var d: Dictionary = a.get("shadow", {})
+		sp.offset = Vector2(sh["cw"], sh["ch"]) / 2.0 - Vector2(sh["fx"], sh["fy"])
+	# the shadow follows the clothes: a rifle held across the body throws its own
+	var ss: Dictionary = _sheet(anim, "_outfit" if "_outfit" in layers else "")
+	if ss.get("shadow", {}).is_empty():
+		ss = a
+	var d: Dictionary = ss.get("shadow", {})
 	_shadow.visible = not d.is_empty()
 	if not d.is_empty():
-		_shadow.texture = load("res://assets/people/%s%s_shadow.png" % [look, a["file"]])
-		_shadow.hframes = int(a["cols"])
+		_shadow.texture = load("res://assets/people/%s%s_shadow.png" % [look, ss["file"]])
+		_shadow.hframes = int(ss["cols"])
 		_shadow.vframes = int(info["rows"])
 		_shadow.offset = Vector2(d["cw"], d["ch"]) / 2.0 - Vector2(d["fx"], d["fy"])
 
 
 func _show(col: int) -> void:
-	if not info.has(_anim):
+	if _a(_anim).is_empty():
 		return
-	var a: Dictionary = info[_anim]
+	var a: Dictionary = _a(_anim)
 	_col = clampi(col, 0, int(a["n"]) - 1)
 	var fr := facing * int(a["cols"]) + int(a["first"]) + _col
 	for sp in _sprites:
@@ -228,23 +270,24 @@ func has_strike() -> bool:
 ## Load the walk and strike sheets now, so the first step or blow of a fight does not wait on the disk.
 func warm() -> void:
 	for anim in ["walk", "strike"]:
-		if not info.has(anim):
+		if _a(anim).is_empty():
 			continue
-		var a: Dictionary = info[anim]
 		for suffix in info.get("layers", []):
-			Gfx.canvas_tex("people/%s%s%s" % [look, suffix, a["file"]])
-		if not a.get("shadow", {}).is_empty():
-			load("res://assets/people/%s%s_shadow.png" % [look, a["file"]])
+			var sh: Dictionary = _sheet(anim, suffix)
+			Gfx.canvas_tex("people/%s%s%s" % [look, suffix, sh["file"]])
+			if not sh.get("shadow", {}).is_empty():
+				load("res://assets/people/%s%s_shadow.png" % [look, sh["file"]])
 
 
 ## Play the attack once (wind up, step in, the blow, recover, back to the stance) and
-## return how many seconds from now the blow lands. A look with no strike (the hero and
-## the family, so far) stays as it is and returns -1: a neighbourly gesture is not a blow.
+## return how many seconds from now the blow lands. A look with no strike (a neighbour, a
+## child) stays as it is and returns -1: a neighbourly gesture is not a blow.
 func strike(speed: float = 1.0) -> float:
 	var n := _count("strike")
 	if n < 1 or walking:
 		return -1.0
-	var hit := clampi(int(info["strike"].get("hit", n - 1)), 0, n - 1)
+	var hit := clampi(int(_a("strike").get("hit", n - 1)), 0, n - 1)
+	var aim := int(_a("strike").get("aim", -1))
 	var lands := 0.0
 	var t := 0.0
 	_queue.clear()
@@ -252,6 +295,8 @@ func strike(speed: float = 1.0) -> float:
 		var dt := STRIKE_FRAME / speed
 		if i == 0:
 			dt *= STRIKE_WINDUP
+		elif i == aim:
+			dt *= STRIKE_AIM
 		elif i == hit:
 			lands = t
 			dt *= STRIKE_HOLD
@@ -268,7 +313,7 @@ func hold_strike(frame: int = -1) -> void:
 		return
 	_queue.clear()
 	_use("strike")
-	_show(int(info["strike"].get("hit", 0)) if frame < 0 else frame)
+	_show(int(_a("strike").get("hit", 0)) if frame < 0 else frame)
 
 
 func _process(delta: float) -> void:

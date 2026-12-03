@@ -69,6 +69,7 @@ func setup(state: GameState, combat: Combat) -> void:
 		var tone: Array = [] if member.is_empty() else Heritage.tone(int(member.get("heritage", 0)))
 		var n := Person.make(u["look"], 6 if u["team"] == "party" else 2, tone)
 		n.fidgets = false          # nobody fidgets in a fight; an attack plays the strike
+		n.arm(String(u.get("weapon", "")))      # the hero fights with what the rules say is in hand
 		n.warm()
 		n.position = cpos(u["cell"])
 		if c.night:
