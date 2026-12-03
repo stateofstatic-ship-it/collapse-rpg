@@ -278,6 +278,28 @@ func vehicle(kind: String) -> Dictionary:
 	return {}
 
 
+# ------------------------------------------------------------------ wear
+## Days after Day Zero at which the street's look steps to wear tier 1, 2, 3
+## (tools/photo_mats.py TIERS). Real neglect is slow: a season for grime and a
+## dirt splash, a year for faded paint and rust, two for moss-covered roofs.
+const WEAR_DAYS: Array[int] = [30, 180, 540]
+
+
+## How worn houses, cars and props look now, 0 (today) to 3 (years of neglect).
+## WEAR_TIER=n in the environment forces it (screenshots, art review).
+func wear_tier() -> int:
+	var env := OS.get_environment("WEAR_TIER")
+	if env.is_valid_int():
+		return clampi(int(env), 0, 3)
+	if phase in ["family", "act0"]:
+		return 0
+	var t := 0
+	for d in WEAR_DAYS:
+		if day >= d:
+			t += 1
+	return t
+
+
 # ------------------------------------------------------------------ save
 const SAVE_KEYS: Array[String] = ["game_seed", "streams", "members", "dog_name", "surname", "job", "traits", "specialties", "phase", "week", "blocks_used", "day", "watch", "money", "card", "cash", "barter", "job_standing", "profile", "word", "mercy", "checks_bonus", "ledger", "tracks", "flags", "neighbors", "neighbor_week", "standing", "items", "shielded", "vehicles", "device_state", "orders", "week_log", "activity_counts", "classes", "tallies", "habits", "quests", "clues", "board", "stars", "last_pin", "kills", "journal", "telemetry", "perks"]
 

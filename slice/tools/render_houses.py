@@ -13,6 +13,13 @@ with the front-most footprint cell's centre at pixel (352, 460) for even turns
 
 Writes assets/houses/h<look>_<turn>.png.
 Run: python3 tools/render_houses.py [samples] [look ...]
+
+Photo materials (tools/photo_mats.py, sets in art_src/materials/):
+  HOUSE_MATS=photo  siding, roof, brick and concrete from photo scans
+  HOUSE_TIER=0..3   decline weathering (grime, splash, streaks, fade, moss)
+  HOUSE_OUT=dir     write somewhere other than assets/houses (for comparisons)
+  HOUSE_ROOF=photo  the roof straight from the scan (default "hybrid": procedural
+                    shingle rows with the scan's grit and normals on top)
 """
 import math
 import os
@@ -23,7 +30,10 @@ from mathutils import Euler, Vector
 from bpy_extras.object_utils import world_to_camera_view
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "assets", "houses")
+MATS = os.environ.get("HOUSE_MATS", "proc")
+TIER = int(os.environ.get("HOUSE_TIER", "0"))
+# the game reads tier 0 from assets/houses and tier N from assets/houses/t<N>
+OUT = os.environ.get("HOUSE_OUT") or os.path.join(ROOT, "assets", "houses", *(["t%d" % TIER] if TIER else []))
 SAMPLES = int(sys.argv[1]) if len(sys.argv) > 1 and __name__ == "__main__" else 32
 ONLY = [int(a) for a in sys.argv[2:]] if __name__ == "__main__" else []
 os.makedirs(OUT, exist_ok=True)
@@ -222,6 +232,16 @@ def build(look):
     SIDE = siding("siding", side_c)
     ROOF = shingles("roof", roof_c)
     ROOFX = shingles("roofx", roof_c, along="X")
+    if MATS == "photo":
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import photo_mats as pm
+        if pm.have("siding"):
+            SIDE = pm.photo("siding", TIER, tint=side_c, sky_moss=False)
+        if os.environ.get("HOUSE_ROOF", "hybrid") == "photo" and pm.have("roof"):
+            ROOF = ROOFX = pm.photo("roof", TIER, tint=roof_c)
+        else:
+            # procedural 3-tab rows (readable at sprite size) + the scan's grit
+            ROOF = ROOFX = pm.shingle_roof(roof_c, TIER)
     TRIM = flat("trim", (0.85, 0.84, 0.8), 0.5)
     DOOR = flat("door", door_c, 0.45)
     GARAGE = flat("garage", (0.8, 0.78, 0.74), 0.55)
@@ -229,6 +249,17 @@ def build(look):
     GLASS = glass("glass")
     BRICK = brick("brick")
     CONC = flat("concrete", (0.55, 0.54, 0.51), 0.9)
+    if MATS == "photo":
+        # painted and plastic parts weather with the tier too
+        TRIM = pm.flat("trim", (0.85, 0.84, 0.8), 0.5, TIER)
+        DOOR = pm.flat("door", door_c, 0.45, TIER)
+        GARAGE = pm.flat("garage", (0.8, 0.78, 0.74), 0.55, TIER)
+        GLINE = pm.flat("gline", (0.6, 0.58, 0.55), 0.6, TIER)
+        CONC = pm.flat("concrete", (0.55, 0.54, 0.51), 0.9, TIER)
+        if pm.have("brick"):
+            BRICK = pm.photo("brick", TIER)
+        if pm.have("concrete"):
+            CONC = pm.photo("concrete", TIER)
     box("walls", X0, X1, Y0, Y1, 0.0, WALL, SIDE)
     box("found", X0 - 0.02, X1 + 0.02, Y0 - 0.02, Y1 + 0.02, 0.0, 0.09, CONC)
     RX = CX
@@ -330,6 +361,12 @@ def aim(obj, pos, target):
 def render_look(look):
     scene = new_scene()
     build(look)
+    if MATS == "photo":
+        import photo_mats as pm
+        metre = WALL / 2.6           # a ranch wall is about 2.6 m
+        for o in bpy.data.objects:
+            if o.type == "MESH":
+                pm.planar_uv(o, metre)
     sun, cam = lights_and_camera(scene)
     objs = [o for o in bpy.data.objects if o.type == "MESH" and o.name != "ground"]
     pivot = Vector((CX, CY, 0))

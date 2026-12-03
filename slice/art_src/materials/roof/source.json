@@ -1,0 +1,12 @@
+{
+ "source": "ambientCG",
+ "id": "RoofingTiles003",
+ "name": "Roofing Tiles 003",
+ "url": "https://ambientcg.com/view?id=RoofingTiles003",
+ "licence": "CC0 1.0",
+ "size_m": 2.0,
+ "mean_luma": 0.2088,
+ "slot": "roof",
+ "resolution": "1k",
+ "size_note": "ambientCG gives no dimensions; ~15 courses x 6.5 tabs per tile -> ~13 cm exposure, ~31 cm tabs at 2 m (3-tab scale). Tagged slate: no CC0 asphalt 3-tab scan on Poly Haven or ambientCG; tinted per house"
+}

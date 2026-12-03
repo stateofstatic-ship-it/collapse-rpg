@@ -49,6 +49,8 @@ var statics: Array = []          # [{node, cell}] trees, lamps, cars, crates
 var busy := false
 var steps_walked := 0
 var anim_t := 0.0
+var wear := 0                    # wear tier of houses, cars and props (GameState.wear_tier)
+var p3d_sheet := "props3d"      # the props sheet for that tier
 
 
 func setup(state: GameState, map_id: String, variant_id: String, override: Dictionary = {}) -> void:
@@ -56,6 +58,8 @@ func setup(state: GameState, map_id: String, variant_id: String, override: Dicti
 	map = Rules.db("maps/" + map_id)
 	variant = override if not override.is_empty() else map["variants"][variant_id]
 	size = Vector2i(int(map["size"][0]), int(map["size"][1]))
+	wear = s.wear_tier()
+	p3d_sheet = Explore.wear_sheet(wear)
 	ground = TileMapLayer.new()
 	ground.tile_set = Gfx.make_tileset()
 	add_child(ground)
@@ -125,7 +129,7 @@ func setup(state: GameState, map_id: String, variant_id: String, override: Dicti
 		for dy in range(-(fh - 1), 1):
 			for dx in range(-(fw - 1), 1):
 				cells.append(hc + Vector2i(dx, dy))
-		_add_big("houses/h%d_%%d" % int(h.get("look", 0)), turn, cells, Vector2(640, 512), Vector2(352, 460), Vector2(288, 460))
+		_add_big(_worn("houses", "h%d" % int(h.get("look", 0)), int(h.get("wear", 0))), turn, cells, Vector2(640, 512), Vector2(352, 460), Vector2(288, 460))
 	var cars: Array = map.get("cars", []).duplicate()
 	cars.append_array(variant.get("cars", []))
 	for cr in cars:
@@ -133,7 +137,7 @@ func setup(state: GameState, map_id: String, variant_id: String, override: Dicti
 		var cc: Array = []
 		for q in cr["cells"]:
 			cc.append(Vector2i(int(q[0]), int(q[1])))
-		_add_big("cars/%s_%%d" % String(cr["kind"]), int(cr["turn"]), cc, Vector2(384, 320), Vector2(200, 250), Vector2(184, 250))
+		_add_big(_worn("cars", String(cr["kind"]), int(cr.get("wear", 0))), int(cr["turn"]), cc, Vector2(384, 320), Vector2(200, 250), Vector2(184, 250))
 	_paint_ground()
 	_place_buildings()
 	hero_cell = Vector2i(int(variant["spawn"][0]), int(variant["spawn"][1]))
@@ -203,21 +207,46 @@ func _prop(region: Rect2, offset: Vector2, pos: Vector2) -> Sprite2D:
 
 
 ## 3D-rendered props (tools/render_props.py): kind -> {turns, frames}.
-static var _p3d: Dictionary = {}
+static var _p3d: Dictionary = {}   # sheet name -> index
 ## Map kinds that are a turned copy of a rendered kind: [rendered kind, base turn].
 const P3D_ALIAS := {"fence_x": ["fence", 0], "fence_y": ["fence", 1]}
 ## Rendered kinds that face the nearest road (mailboxes, bins, lamps and so on).
 const P3D_FACE_ROAD := ["mailbox", "mailbox2", "bins", "hoop", "bike", "sale", "busstop", "lamp", "pumpkin"]
 
 
-static func props3d() -> Dictionary:
-	if _p3d.is_empty() and FileAccess.file_exists("res://assets/props3d.json"):
-		_p3d = JSON.parse_string(FileAccess.get_file_as_string("res://assets/props3d.json"))
-	return _p3d
+static func props3d(sheet: String = "props3d") -> Dictionary:
+	if not _p3d.has(sheet):
+		var path := "res://assets/%s.json" % sheet
+		_p3d[sheet] = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else {}
+	return _p3d[sheet]
+
+
+## The props sheet for a wear tier: props3d.png at tier 0, props3d_t<N>.png
+## above it, falling back a tier at a time if a sheet is missing.
+static func wear_sheet(tier: int) -> String:
+	for t in range(tier, 0, -1):
+		if FileAccess.file_exists("res://assets/props3d_t%d.json" % t):
+			return "props3d_t%d" % t
+	return "props3d"
+
+
+## Texture name format for a rendered house or car at this street's wear tier
+## (or the object's own, if the map gives it a higher "wear": a wreck that was
+## already rusting before Day Zero). Tier 0 is assets/<dir>/<name>_<turn>.png,
+## tier N is assets/<dir>/t<N>/<name>_<turn>.png; a missing tier falls back.
+func _worn(dir: String, img_name: String, own: int = 0) -> String:
+	for t in range(maxi(wear, own), 0, -1):
+		if ResourceLoader.exists("res://assets/%s/t%d/%s_0.png" % [dir, t, img_name]):
+			return "%s/t%d/%s_%%d" % [dir, t, img_name]
+	return "%s/%s_%%d" % [dir, img_name]
+
+
+func _p3d_entry(kind: String) -> Dictionary:
+	return props3d(p3d_sheet)[String(P3D_ALIAS.get(kind, [kind])[0])]
 
 
 func _has_3d(kind: String) -> bool:
-	return props3d().has(String(P3D_ALIAS.get(kind, [kind])[0]))
+	return props3d(p3d_sheet).has(String(P3D_ALIAS.get(kind, [kind])[0]))
 
 
 ## Facing (0 +x, 1 +y, 2 -x, 3 -y, as the renders) toward the nearest road tile.
@@ -239,12 +268,12 @@ func _sub_prop(kind: String, c: Vector2i) -> Sprite2D:
 	sp.position = cell_pos(c)
 	sp.set_meta("kind", kind)
 	if _has_3d(kind):
-		sp.texture = Gfx.canvas_tex("props3d")
+		sp.texture = Gfx.canvas_tex(p3d_sheet)
 		var base: int = int(P3D_ALIAS.get(kind, [kind, 0])[1])
 		if kind in P3D_FACE_ROAD:
 			base = _face_road(c)
 		sp.set_meta("face", base)
-		if props3d()[String(P3D_ALIAS.get(kind, [kind])[0])].has("shadows"):
+		if _p3d_entry(kind).has("shadows"):
 			var sh := Sprite2D.new()
 			sh.texture = sp.texture
 			sh.region_enabled = true
@@ -263,7 +292,7 @@ func _sub_prop(kind: String, c: Vector2i) -> Sprite2D:
 
 func _sub_region(sp: Sprite2D, kind: String) -> void:
 	if sp.has_meta("face"):
-		var e: Dictionary = props3d()[String(P3D_ALIAS.get(kind, [kind])[0])]
+		var e: Dictionary = _p3d_entry(kind)
 		var fr: Array = e["frames"][(int(sp.get_meta("face")) + rot) % int(e["turns"])]
 		sp.region_rect = Rect2(fr[0], fr[1], fr[2], fr[3])
 		sp.offset = Vector2(fr[2] * 0.5 - fr[4], fr[3] * 0.5 - fr[5])
