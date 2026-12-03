@@ -138,6 +138,10 @@ func _shot_later(spec: String) -> void:
 						bad += 1
 		print("TURNTEST rot=", world.rot, " tap_mismatches=", bad)
 		await get_tree().create_timer(1.0).timeout
+	if OS.has_environment("SHOT_SWITCH") and world is BattleView:      # change weapons as the Switch button does, N times: SHOT_SWITCH=3
+		for k in int(OS.get_environment("SHOT_SWITCH")):
+			(world as BattleView).do_switch()
+			await get_tree().create_timer(0.5).timeout
 	if OS.has_environment("SHOT_ARM") and world != null:      # put a weapon in the hero's hands: SHOT_ARM=pistol
 		for n in world.find_children("*", "Person", true, false):
 			var armed: Person = n
