@@ -18,6 +18,11 @@ static func canvas_tex(tex_name: String) -> CanvasTexture:
 	return t
 
 
+## Stop keeping a texture canvas_tex() loaded: it leaves memory once nothing draws it.
+static func forget(tex_name: String) -> void:
+	_cache.erase(tex_name)
+
+
 static func make_tileset() -> TileSet:
 	var ts := TileSet.new()
 	ts.tile_shape = TileSet.TILE_SHAPE_ISOMETRIC
