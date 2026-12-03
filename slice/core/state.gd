@@ -188,17 +188,30 @@ func ap_max(role: String) -> int:
 	return a
 
 
+## The family's Buy-in: the average of the four other members (mechanics.md:
+## "four per-member numbers. Their average gates Asks"). The hero is not asked.
 func buyin_avg() -> int:
 	var t := 0
 	for r in ROLES:
-		t += int(members[r]["buyin"])
-	return int(round(float(t) / ROLES.size()))
+		if r != "hero":
+			t += int(members[r]["buyin"])
+	return int(round(float(t) / (ROLES.size() - 1)))
 
 
 func add_buyin(n: int) -> void:
 	for r in ROLES:
 		if r != "hero":
 			members[r]["buyin"] = clampi(int(members[r]["buyin"]) + n, 0, 100)
+
+
+## Set a household's Trust (0 to 3). The first time a household reaches Trust 2
+## it joins the Circle and knows the plan: Profile +3 (prep90.md, "Telling a
+## household the plan gives Trust +1 and Profile +3").
+func set_trust(h: String, v: int) -> void:
+	neighbors[h] = clampi(v, 0, 3)
+	if int(neighbors[h]) >= 2 and not flags.get("told_" + h, false):
+		flags["told_" + h] = true
+		profile = mini(100, profile + 3)
 
 
 func add_strain(role: String, n: int) -> void:

@@ -94,8 +94,14 @@ static func daily_tick(s: GameState) -> void:
 	var lines: Array = []
 	var home := home_count(s)
 	var food_use := 1 if home >= 3 else (0 if home == 0 else 1)
+	var fire := can_cook(s)
 	if s.led("food") >= food_use:
 		s.add_led("food", -food_use)
+	elif food_use > 0 and s.led("staples") >= food_use and fire != "":
+		s.add_led("staples", -food_use)
+		if fire == "propane":
+			s.add_led("propane", -1)
+		lines.append("Beans and rice from the sealed buckets, cooked on the %s." % ("wood stove" if fire == "stove" else "camp stove outside"))
 	else:
 		s.ledger["food"] = 0
 		for r in GameState.ROLES:
@@ -122,9 +128,10 @@ static func daily_tick(s: GameState) -> void:
 		s.add_led("heat", -1)
 	else:
 		cold = true
+		var wool := Devices.working_count(s, "wool") > 0
 		for r in GameState.ROLES:
-			s.add_strain(r, 4)
-		lines.append("A cold night: +4 Strain each.")
+			s.add_strain(r, 2 if wool else 4)
+		lines.append("A cold night under the wool: +2 Strain each." if wool else "A cold night: +4 Strain each.")
 	if s.members["child"]["where"] == "home" or true:
 		var use := 2 if cold or s.strain_band("child") >= 2 else 1
 		if s.led("inhalers") >= use:
@@ -234,17 +241,45 @@ static func knocks_for_night(s: GameState) -> Array:
 	return out
 
 
-## Day 0 unpacking: consumable items count into the ledger once they are home.
+## Day Zero unpacking: consumable items count into the ledger once they are
+## home. Sealed buckets of staples go to their own ledger (they need cooking);
+## propane counts in cook-days, tripled when a thermal cooker is anywhere.
 static func unpack(s: GameState, items: Dictionary) -> void:
 	var db: Dictionary = Rules.db("items")["items"]
+	var cooker := Devices.owned(s, "thermal_cooker") > 0
 	for id in items.keys():
 		var rec: Dictionary = db.get(id, {})
 		if rec.get("tier", "") != "consumable":
 			continue
 		var n := int(items[id])
 		s.add_led("food", int(rec.get("food_days", 0)) * n)
+		s.add_led("staples", int(rec.get("staples_days", 0)) * n)
+		s.add_led("propane", int(rec.get("propane_days", 0)) * n * (3 if cooker else 1))
 		s.add_led("water", int(rec.get("water_days", 0)) * n)
 		s.add_led("kits", int(rec.get("kits", 0)) * n)
 		s.add_led("fuel", int(rec.get("fuel", 0)) * n)
 		s.add_led("components", int(rec.get("components", 0)) * n)
+		s.add_led("rounds", int(rec.get("rounds", 0)) * n)
 		items.erase(id)
+
+
+## Right after the flash: unpack the house and every Go Kit vehicle, and wear
+## the plates if the family owns them (prep90.md: worn plates read as a combatant).
+static func after_flash(s: GameState) -> void:
+	unpack(s, s.items)
+	for v in s.vehicles:
+		if v["kind"] != "family_car":
+			unpack(s, v["load"])
+	if Devices.working_count(s, "body_armor") > 0 and not s.flag("plates_worn"):
+		s.set_flag("plates_worn")
+		s.profile = mini(100, s.profile + 3)
+		s.add_log("You wear the plates. People notice: Profile +3.")
+
+
+## Staples need a fire: the wood stove while it has wood, or the camp stove and propane.
+static func can_cook(s: GameState) -> String:
+	if s.flag("stove") and s.led("heat") > 0:
+		return "stove"
+	if Devices.working_count(s, "camp_stove") > 0 and s.led("propane") > 0:
+		return "propane"
+	return ""

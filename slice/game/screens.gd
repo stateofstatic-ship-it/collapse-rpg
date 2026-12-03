@@ -23,6 +23,8 @@ const TRAITS := {
 var m: Node
 var resume_point := ""
 var selected_activity := ""
+var selected_gear := ""
+var gear_aisle := ""
 var planner_filter: Array = []   # [] or ["*"] shows every category from the hub door
 var hub: Hub
 var family_sel: Dictionary = {}
@@ -100,9 +102,11 @@ func close_popup() -> void:
 func show_ledger() -> void:
 	popup("Household ledger", func(b: VBoxContainer) -> void:
 		var L := s.ledger
-		UI.rich("[b]Food[/b] %d food-days · [b]Water[/b] %d water-days stored + %d in the water heater%s · [b]Heat[/b] %d heat-days%s\n[b]Fuel[/b] %d gal · [b]Kits[/b] %d · [b]Inhalers[/b] %d days · [b]Components[/b] %d · [b]Rounds[/b] %d\n[b]Money[/b] $%d in the bank, $%d card balance, $%d small bills, $%d barter goods" % [
-			L["food"], L["water"], L["heater_water"], ", filter" if s.flag("filter") else "", L["heat"], ", wood stove and CO alarm" if s.flag("stove") else "",
+		UI.rich("[b]Food[/b] %d food-days · [b]Staples[/b] %d (need a fire) · [b]Propane[/b] %d cook-days · [b]Water[/b] %d water-days stored + %d in the water heater%s · [b]Heat[/b] %d heat-days%s\n[b]Fuel[/b] %d gal · [b]Kits[/b] %d · [b]Inhalers[/b] %d days · [b]Components[/b] %d · [b]Rounds[/b] %d\n[b]Money[/b] $%d in the bank, $%d card balance, $%d small bills, $%d barter goods" % [
+			L["food"], int(L.get("staples", 0)), int(L.get("propane", 0)), L["water"], L["heater_water"], ", filter" if s.flag("filter") else "", L["heat"], ", wood stove and CO alarm" if s.flag("stove") else "",
 			L["fuel"], L["kits"], L["inhalers"], L["components"], L["rounds"], s.money, s.card, s.cash, s.barter], b)
+		if s.phase == "act0":
+			UI.rich("Still packed in buckets, jugs and bags (the fridge card counts them wherever they sit): %d food-days, %d water-days, %d kits on hand in all." % [Act0.stock(s, "food"), Act0.stock(s, "water"), Act0.stock(s, "kits")], b, 15)
 		var tr := ""
 		for t in GameState.TRACKS:
 			if float(s.tracks[t]) > 0.0:
@@ -656,20 +660,69 @@ func show_board(on_close: Callable = Callable()) -> void:
 			hub.show())
 
 
+const WORKS_TAG := {"yes": "[color=#2e7031]Works[/color]", "catch": "[color=#8a5a10]Works, with a catch[/color]", "no": "[color=#8a2a1a]Doesn't do what it seems[/color]"}
+
+
+## A Bedrock item or a bet, in plain words (prep90.md Bedrock and Bets).
+static func gear_kind(rec: Dictionary) -> String:
+	if rec.has("bedrock"):
+		return "Fridge card: " + String(Act0.BEDROCK_NAMES[rec["bedrock"]])
+	return "A bet"
+
+
 func show_gear(cb: Callable) -> void:
+	var done := func() -> void:
+		Act0.end_gear_run(s)
+		selected_gear = ""
+		cb.call()
 	popup("Gear Run", func(b: VBoxContainer) -> void:
-		UI.rich(Act0.GEAR["_note"] + " Spendable: $%d (bank plus card)." % Act0.spendable(s), b, 15)
+		var lines: Array = s.flags.get("gear_lines", [])
+		UI.rich("A day at the outfitter, the surplus store and the warehouse club. Pick up to %d kinds of item, as many of each as you can pay for. Spendable: [b]$%d[/b] (bank plus card). Cart: %d of %d kinds." % [Act0.GEAR_LINES, Act0.spendable(s), lines.size(), Act0.GEAR_LINES], b, 15)
+		UI.rich("[How it works] Things marked [b]Fridge card[/b] count toward the Bedrock wherever they sit. Everything else is [b]a bet[/b]: it pays off in some futures and not others. Each card says what really works.", b, 14)
+		var tabs := HFlowContainer.new()
+		b.add_child(tabs)
+		if not (gear_aisle in Act0.AISLES):
+			gear_aisle = Act0.AISLES[0]
+		for aisle in Act0.AISLES:
+			var tb := UI.button(aisle, func() -> void:
+				gear_aisle = aisle
+				selected_gear = ""
+				show_gear(cb), tabs, 120)
+			if aisle == gear_aisle:
+				tb.modulate = Color(1.0, 0.85, 0.55)
+		var cat := Act0.catalog()
+		if selected_gear != "" and cat.has(selected_gear):
+			var rec: Dictionary = cat[selected_gear]
+			var pd := UI.panel(b)
+			var dv := UI.vbox(pd, 6)
+			UI.rich("[b]%s[/b] · $%d · %s lb · %s · %s\n%s" % [rec["name"], int(rec["price"]), str(rec.get("weight", 1)), gear_kind(rec), WORKS_TAG.get(String(rec.get("works", "yes")), ""), rec.get("card", "")], dv, 15)
+			var row := HFlowContainer.new()
+			dv.add_child(row)
+			var bl := Act0.gear_blocker(s, selected_gear)
+			if bl != "":
+				UI.label(bl, row, 15, UI.BAD)
+			else:
+				for n in [1, 5]:
+					UI.button("Buy %d ($%d)" % [n, n * int(rec["price"])], func() -> void:
+						var got := 0
+						for i in n:
+							if Act0.buy_gear(s, selected_gear):
+								got += 1
+						m.toast("Bought %d: %s" % [got, rec["name"]] if got > 0 else "Not enough money.")
+						show_gear(cb), row, 150)
 		var flow := HFlowContainer.new()
 		b.add_child(flow)
-		for id in Act0.GEAR:
-			if id.begins_with("_"):
+		for id in cat:
+			var rec: Dictionary = cat[id]
+			if String(rec.get("aisle", "")) != gear_aisle:
 				continue
-			UI.button("%s\n$%d · own %d" % [Rules.item_name(id), int(Act0.GEAR[id]), int(s.items.get(id, 0))], func() -> void:
-				if Act0.buy_gear(s, id):
-					m.toast("Bought: " + Rules.item_name(id))
-					show_gear(cb)
-				else:
-					m.toast("Not enough money."), flow, 200), cb, "Done shopping")
+			var mark := {"yes": "", "catch": " · catch", "no": " · ✘"}.get(String(rec.get("works", "yes")), "")
+			var bt := UI.button("%s%s\n$%d · own %d%s\n%s" % ["✔ " if id in lines else "", rec["name"], int(rec["price"]), Devices.owned(s, id), mark, gear_kind(rec)], func() -> void:
+				selected_gear = id
+				show_gear(cb), flow, 220)
+			bt.custom_minimum_size.y = UI.dp(84)
+			if id == selected_gear:
+				bt.modulate = Color(1.0, 0.85, 0.55), done, "Done shopping")
 
 
 func show_garage(cb: Callable) -> void:
@@ -697,6 +750,26 @@ func show_garage(cb: Callable) -> void:
 							m.toast(err)
 						show_garage(cb), crow, 320)
 					bt.custom_minimum_size.y = UI.dp(96)
+			UI.rich("Loaded: about $%d of gear (the design's full kit is about $9,000 to $11,000). One basket: theft, a checkpoint or a fire takes all of it at once. Loading half keeps half." % Act0.kit_value(v), vv, 14)
+			var bulk := HFlowContainer.new()
+			vv.add_child(bulk)
+			UI.button("Load everything that fits", func() -> void:
+				var n := Devices.load_all(s, v)
+				m.toast("Loaded %d items." % n if n > 0 else "Nothing more fits.")
+				show_garage(cb), bulk, 220)
+			UI.button("Unload everything", func() -> void:
+				for id in v["load"].keys():
+					while Devices.load_item(s, v, id, false):
+						pass
+				show_garage(cb), bulk, 180)
+			if "tarp" in v.get("mods", []):
+				var st := Devices.shield_test_blocker(s)
+				var stb := UI.button("Shield Test (free, once a week)" + ("\n" + st if st != "" else ""), func() -> void:
+					var card := Devices.shield_test(s, v)
+					popup("Shield Test", func(sb: VBoxContainer) -> void:
+						UI.rich(card, sb, 16), func() -> void: show_garage(cb), "Back to the garage"), bulk, 240)
+				if st != "":
+					stb.modulate = Color(1, 1, 1, 0.55)
 			UI.label("In the house: tap to load", vv, 15, UI.ACCENT)
 			var hflow := HFlowContainer.new()
 			vv.add_child(hflow)
@@ -789,16 +862,14 @@ func _diagnose() -> void:
 
 func show_flash_report(cb: Callable) -> void:
 	var rows := Devices.flash(s)
-	Act1.unpack(s, s.items)
-	for v in s.vehicles:
-		if v["kind"] != "family_car":
-			Act1.unpack(s, v["load"])
+	Act1.after_flash(s)
 	s.flags["vehicle_at"] = "home"
 	var car := s.vehicle("family_car")
 	if not car.is_empty():
 		car["state"] = "dead" if car["state"] == "dead" else car["state"]
 	popup("What still works", func(b: VBoxContainer) -> void:
-		UI.rich("The flash rolled every device once, from the Stopped Clocks tier table: gear on long cables 95% dead, unplugged handhelds 50%, inverters 90%, panels 5%; vehicles after 2005 95%, 1980 to 2005 85%, before 1980 10%; sealed caches 5%. These shares are fiction beyond public data.", b, 14)
+		var dc: Dictionary = Rules.db("items")["dead_chance"]
+		UI.rich("The flash rolled every device once, from the Stopped Clocks tier table: unshielded gear with a circuit %d%% dead, vehicles after 2005 %d%%, 1980 to 2005 %d%% before hardening, before 1980 %d%%; panels %d%%; sealed gear %d%%. These shares are fiction beyond public data." % [int(dc["electronic"]), int(dc["vehicle_post2005"]), int(dc["vehicle_1980_2005"]), int(dc["vehicle_pre1980"]), int(dc["panel"]), int(dc["shielded"])], b, 14)
 		for r in rows:
 			var nm := Rules.item_name(r["id"]) if not r.get("vehicle", false) else String(Rules.db("items")["vehicles"][r["id"]]["name"])
 			var where := String(r["where"]).replace("vehicle:", "in the ").replace("rig_90s", "4x4").replace("old_iron", "pickup").replace("family_car", "hatchback").replace("house", "house").replace("locker", "sealed locker")
@@ -1184,7 +1255,7 @@ func report_text() -> String:
 	for r in GameState.ROLES:
 		fam.append("%s %s Regard %d Strain %d" % [r, s.members[r]["where"], int(s.members[r]["buyin"]), int(s.members[r]["strain"])])
 	lines.append("Family: " + "; ".join(fam))
-	lines.append("Ledger: food %d, water %d+%d, heat %d, fuel %d, kits %d, inhalers %d, components %d" % [s.led("food"), s.led("water"), s.led("heater_water"), s.led("heat"), s.led("fuel"), s.led("kits"), s.led("inhalers"), s.led("components")])
+	lines.append("Ledger: food %d, staples %d, propane %d, water %d+%d, heat %d, fuel %d, kits %d, inhalers %d, components %d" % [s.led("food"), s.led("staples"), s.led("propane"), s.led("water"), s.led("heater_water"), s.led("heat"), s.led("fuel"), s.led("kits"), s.led("inhalers"), s.led("components")])
 	lines.append("Profile %d (%s) · Word %+d · Mercy %+d · trusting households %d" % [s.profile, Act0.profile_tier(s.profile), s.word, s.mercy, s.trusting_households(2)])
 	var st: Array = []
 	for f in s.standing:
@@ -1245,11 +1316,26 @@ func debug_scene(name: String) -> void:
 		"garage":
 			quick_defaults()
 			finish_family()
-			s.vehicles.append({"kind": "rig_90s", "mods": ["tarp"], "load": {"power_station": 1}, "state": "ok"})
+			s.vehicles.append({"kind": "rig_90s", "mods": ["tarp"], "load": {"power_station": 1, "staples_bucket": 5}, "state": "ok"})
 			s.set_flag("seal_bag")
 			s.items["food_bucket"] = 4
+			s.items["handheld_radio"] = 4
+			s.items["wool"] = 1
 			show_planner()
+			m.dlg = null
+			UI.clear(m.overlay)
 			show_garage(show_planner)
+		"gear":
+			quick_defaults()
+			finish_family()
+			s.flags["gear_lines"] = ["food_bucket", "water_filter"]
+			s.items["food_bucket"] = 2
+			gear_aisle = OS.get_environment("SHOT_AISLE") if OS.has_environment("SHOT_AISLE") else "Water"
+			selected_gear = OS.get_environment("SHOT_ITEM") if OS.has_environment("SHOT_ITEM") else "water_filter"
+			show_planner()
+			m.dlg = null
+			UI.clear(m.overlay)
+			show_gear(show_planner)
 		"board":
 			quick_defaults()
 			finish_family()
