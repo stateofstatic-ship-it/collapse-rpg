@@ -230,6 +230,153 @@
  },
  "hero_f": {
   "arms": {
+   "bat": {
+    "carry": {
+     "ch": 192,
+     "cols": 12,
+     "cw": 220,
+     "file": "_bat",
+     "fx": 109,
+     "fy": 213,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "ch": 284,
+     "cols": 6,
+     "cw": 348,
+     "file": "_strike_bat",
+     "first": 0,
+     "fx": 173,
+     "fy": 243,
+     "hit": 2,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 94,
+      "fx": 44,
+      "fy": 28
+     }
+    }
+   },
+   "bow": {
+    "carry": {
+     "ch": 228,
+     "cols": 12,
+     "cw": 248,
+     "file": "_bow",
+     "fx": 124,
+     "fy": 198,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 86,
+      "fx": 39,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 260,
+     "cols": 6,
+     "cw": 292,
+     "file": "_strike_bow",
+     "first": 0,
+     "fx": 146,
+     "fy": 232,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 78,
+      "fx": 32,
+      "fy": 28
+     }
+    }
+   },
+   "carbine": {
+    "carry": {
+     "ch": 228,
+     "cols": 12,
+     "cw": 188,
+     "file": "_carbine",
+     "fx": 93,
+     "fy": 198,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 88,
+      "fx": 39,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 248,
+     "cols": 6,
+     "cw": 232,
+     "file": "_strike_carbine",
+     "first": 0,
+     "fx": 115,
+     "fy": 217,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 86,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "crossbow": {
+    "carry": {
+     "ch": 228,
+     "cols": 12,
+     "cw": 200,
+     "file": "_crossbow",
+     "fx": 100,
+     "fy": 198,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 86,
+      "fx": 39,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 252,
+     "cols": 6,
+     "cw": 272,
+     "file": "_strike_crossbow",
+     "first": 0,
+     "fx": 136,
+     "fy": 224,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 88,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
    "pistol": {
     "carry": {
      "ch": 120,
@@ -251,6 +398,66 @@
      "first": 0,
      "fx": 94,
      "fy": 211,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 84,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "pistol22": {
+    "carry": {
+     "ch": 136,
+     "cols": 12,
+     "cw": 168,
+     "file": "_pistol22",
+     "fx": 84,
+     "fy": 167,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 164,
+     "cols": 6,
+     "cw": 216,
+     "file": "_strike_pistol22",
+     "first": 0,
+     "fx": 108,
+     "fy": 223,
+     "hit": 3,
+     "layers": [
+      "_item"
+     ],
+     "n": 6,
+     "over": "pistol"
+    }
+   },
+   "revolver": {
+    "carry": {
+     "ch": 128,
+     "cols": 12,
+     "cw": 160,
+     "file": "_revolver",
+     "fx": 79,
+     "fy": 167,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 252,
+     "cols": 6,
+     "cw": 204,
+     "file": "_strike_revolver",
+     "first": 0,
+     "fx": 102,
+     "fy": 224,
      "hit": 3,
      "n": 6,
      "shadow": {
@@ -295,6 +502,45 @@
      "shadow": {
       "ch": 56,
       "cw": 84,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "shotgun": {
+    "carry": {
+     "ch": 228,
+     "cols": 12,
+     "cw": 196,
+     "file": "_shotgun",
+     "fx": 97,
+     "fy": 198,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 86,
+      "fx": 39,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 1,
+     "ch": 272,
+     "cols": 6,
+     "cw": 272,
+     "file": "_strike_shotgun",
+     "first": 0,
+     "fx": 135,
+     "fy": 242,
+     "hit": 2,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 86,
       "fx": 38,
       "fy": 28
      }
@@ -373,6 +619,153 @@
  },
  "hero_m": {
   "arms": {
+   "bat": {
+    "carry": {
+     "ch": 204,
+     "cols": 12,
+     "cw": 224,
+     "file": "_bat",
+     "fx": 111,
+     "fy": 229,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "ch": 312,
+     "cols": 6,
+     "cw": 372,
+     "file": "_strike_bat",
+     "first": 0,
+     "fx": 185,
+     "fy": 264,
+     "hit": 2,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 94,
+      "fx": 45,
+      "fy": 28
+     }
+    }
+   },
+   "bow": {
+    "carry": {
+     "ch": 252,
+     "cols": 12,
+     "cw": 260,
+     "file": "_bow",
+     "fx": 130,
+     "fy": 218,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 98,
+      "fx": 49,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 284,
+     "cols": 6,
+     "cw": 312,
+     "file": "_strike_bow",
+     "first": 0,
+     "fx": 155,
+     "fy": 258,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 76,
+      "fx": 35,
+      "fy": 28
+     }
+    }
+   },
+   "carbine": {
+    "carry": {
+     "ch": 252,
+     "cols": 12,
+     "cw": 196,
+     "file": "_carbine",
+     "fx": 97,
+     "fy": 218,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 96,
+      "fx": 49,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 268,
+     "cols": 6,
+     "cw": 232,
+     "file": "_strike_carbine",
+     "first": 0,
+     "fx": 115,
+     "fy": 238,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 80,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "crossbow": {
+    "carry": {
+     "ch": 252,
+     "cols": 12,
+     "cw": 208,
+     "file": "_crossbow",
+     "fx": 103,
+     "fy": 218,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 96,
+      "fx": 49,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 272,
+     "cols": 6,
+     "cw": 268,
+     "file": "_strike_crossbow",
+     "first": 0,
+     "fx": 132,
+     "fy": 242,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 80,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
    "pistol": {
     "carry": {
      "ch": 140,
@@ -394,6 +787,66 @@
      "first": 0,
      "fx": 105,
      "fy": 237,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 80,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "pistol22": {
+    "carry": {
+     "ch": 156,
+     "cols": 12,
+     "cw": 188,
+     "file": "_pistol22",
+     "fx": 94,
+     "fy": 187,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 180,
+     "cols": 6,
+     "cw": 240,
+     "file": "_strike_pistol22",
+     "first": 0,
+     "fx": 120,
+     "fy": 249,
+     "hit": 3,
+     "layers": [
+      "_item"
+     ],
+     "n": 6,
+     "over": "pistol"
+    }
+   },
+   "revolver": {
+    "carry": {
+     "ch": 148,
+     "cols": 12,
+     "cw": 180,
+     "file": "_revolver",
+     "fx": 89,
+     "fy": 187,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 280,
+     "cols": 6,
+     "cw": 228,
+     "file": "_strike_revolver",
+     "first": 0,
+     "fx": 113,
+     "fy": 252,
      "hit": 3,
      "n": 6,
      "shadow": {
@@ -438,6 +891,45 @@
      "shadow": {
       "ch": 56,
       "cw": 78,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "shotgun": {
+    "carry": {
+     "ch": 252,
+     "cols": 12,
+     "cw": 200,
+     "file": "_shotgun",
+     "fx": 100,
+     "fy": 218,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 96,
+      "fx": 49,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 1,
+     "ch": 288,
+     "cols": 6,
+     "cw": 276,
+     "file": "_strike_shotgun",
+     "first": 0,
+     "fx": 137,
+     "fy": 261,
+     "hit": 2,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 82,
       "fx": 38,
       "fy": 28
      }
@@ -516,6 +1008,153 @@
  },
  "hero_n": {
   "arms": {
+   "bat": {
+    "carry": {
+     "ch": 196,
+     "cols": 12,
+     "cw": 220,
+     "file": "_bat",
+     "fx": 109,
+     "fy": 219,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "ch": 296,
+     "cols": 6,
+     "cw": 356,
+     "file": "_strike_bat",
+     "first": 0,
+     "fx": 178,
+     "fy": 251,
+     "hit": 2,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 94,
+      "fx": 44,
+      "fy": 28
+     }
+    }
+   },
+   "bow": {
+    "carry": {
+     "ch": 240,
+     "cols": 12,
+     "cw": 256,
+     "file": "_bow",
+     "fx": 127,
+     "fy": 206,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 92,
+      "fx": 44,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 268,
+     "cols": 6,
+     "cw": 304,
+     "file": "_strike_bow",
+     "first": 0,
+     "fx": 150,
+     "fy": 242,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 74,
+      "fx": 32,
+      "fy": 28
+     }
+    }
+   },
+   "carbine": {
+    "carry": {
+     "ch": 240,
+     "cols": 12,
+     "cw": 188,
+     "file": "_carbine",
+     "fx": 94,
+     "fy": 206,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 94,
+      "fx": 44,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 252,
+     "cols": 6,
+     "cw": 228,
+     "file": "_strike_carbine",
+     "first": 0,
+     "fx": 114,
+     "fy": 224,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 84,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "crossbow": {
+    "carry": {
+     "ch": 240,
+     "cols": 12,
+     "cw": 204,
+     "file": "_crossbow",
+     "fx": 101,
+     "fy": 206,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 92,
+      "fx": 44,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 260,
+     "cols": 6,
+     "cw": 264,
+     "file": "_strike_crossbow",
+     "first": 0,
+     "fx": 132,
+     "fy": 230,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 86,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
    "pistol": {
     "carry": {
      "ch": 128,
@@ -537,6 +1176,66 @@
      "first": 0,
      "fx": 99,
      "fy": 221,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 84,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "pistol22": {
+    "carry": {
+     "ch": 144,
+     "cols": 12,
+     "cw": 176,
+     "file": "_pistol22",
+     "fx": 88,
+     "fy": 174,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 172,
+     "cols": 6,
+     "cw": 228,
+     "file": "_strike_pistol22",
+     "first": 0,
+     "fx": 113,
+     "fy": 233,
+     "hit": 3,
+     "layers": [
+      "_item"
+     ],
+     "n": 6,
+     "over": "pistol"
+    }
+   },
+   "revolver": {
+    "carry": {
+     "ch": 136,
+     "cols": 12,
+     "cw": 168,
+     "file": "_revolver",
+     "fx": 83,
+     "fy": 174,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 264,
+     "cols": 6,
+     "cw": 216,
+     "file": "_strike_revolver",
+     "first": 0,
+     "fx": 107,
+     "fy": 236,
      "hit": 3,
      "n": 6,
      "shadow": {
@@ -581,6 +1280,45 @@
      "shadow": {
       "ch": 56,
       "cw": 82,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "shotgun": {
+    "carry": {
+     "ch": 240,
+     "cols": 12,
+     "cw": 196,
+     "file": "_shotgun",
+     "fx": 98,
+     "fy": 206,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 92,
+      "fx": 44,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 1,
+     "ch": 276,
+     "cols": 6,
+     "cw": 272,
+     "file": "_strike_shotgun",
+     "first": 0,
+     "fx": 135,
+     "fy": 249,
+     "hit": 2,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 84,
       "fx": 38,
       "fy": 28
      }
