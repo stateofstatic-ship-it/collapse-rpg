@@ -2839,7 +2839,10 @@ def swing_fist(h, base, k, reach=1.0, side="R", other=None, tight=False):
     hand_at(h, side, "upperarm01", arm[0], arm[1])
     if other is None:
         hand_at(h, o_, "upperarm01", lh[0], lh[1])
-        fist(h, o_, 70.0, thumb=30.0)
+        if tight:
+            punch_fist(h, o_)
+        else:
+            fist(h, o_, 70.0, thumb=30.0)
     else:
         other(h, k)
     h.look(yaw=-0.8 * body["yaw"], pitch=-0.6 * body["pitch"])
@@ -3250,7 +3253,7 @@ def build_kid():
         fist(h, "R", 45.0)
         fist(h, "L", 45.0)
 
-    return h, {"a": pose_a, "strike": [lambda h, k=k: swing_fist(h, base, k, 0.8) for k in range(1, 7)], "hit": 4}
+    return h, {"a": pose_a, "strike": [lambda h, k=k: swing_fist(h, base, k, 0.8, tight=True) for k in range(1, 7)], "hit": 4}
 
 
 def build_thief():
