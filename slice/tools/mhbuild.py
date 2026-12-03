@@ -89,6 +89,7 @@ def slerp(Ra, Rb, t):
 
 _BVH = {}
 CURL_SIGN = {"L": -1.0, "R": 1.0}
+TWIST_SPAN = (0.08, 0.96)       # the part of a forearm, elbow to wrist, along which its turn is spread (see Human.skinned)
 
 
 def bvh_locals(path, frame=0):
@@ -176,6 +177,7 @@ class Human:
         self.p = self.h0.copy()                          # posed joint heads
         self.root_shift = np.zeros(3)
         self.bone_scale = {}       # bone index -> uniform scale of that bone and its children (a bigger head)
+        self._fa = None
         self.parts = {}
         self.deleted = set()
         self.props = []            # (object, bone index, rest matrix 4x4 relative to the bone head, layer)
@@ -519,10 +521,51 @@ class Human:
                 self.D[i] = self.D[i] * self.bone_scale[i]
         self.T = self.p - np.einsum("bij,bj->bi", self.D, self.h0)
 
-    def skinned(self, part):
-        A = np.einsum("vb,bij->vij", part.w, self.D)
-        t = part.w @ self.T
-        return np.einsum("vij,vj->vi", A, part.v0) + t
+    def skinned(self, part, idx=None):
+        """Where a part's vertices (all, or those in idx) are in the pose solved now.
+
+        Each vertex follows its bones by weight, except along a forearm. A forearm turns
+        about its own length (the palm up, the palm down) at its twist bone, and weights
+        that mix a turned bone with an unturned one pull the skin in toward the axis: at
+        130 degrees a sleeve is left 40% as wide. So what the forearm bone and its twist
+        bone give a vertex is replaced by the twist bone's turn taken as far as the vertex
+        lies along the forearm: none at the elbow, all of it at the wrist, every section
+        between as wide as it was."""
+        w, v0 = (part.w, part.v0) if idx is None else (part.w[idx], part.v0[idx])
+        A = np.einsum("vb,bij->vij", w, self.D)
+        out = np.einsum("vij,vj->vi", A, v0) + w @ self.T
+        for i1, i2, iw in self._forearms():
+            q = quat(self.L[i2])
+            sn = float(np.linalg.norm(q[1:]))
+            ang = 2.0 * math.atan2(sn, float(q[0]))
+            if ang > math.pi:
+                ang -= 2.0 * math.pi
+            if sn < 1e-9 or abs(ang) < 1e-4:
+                continue
+            m = np.nonzero(w[:, i1] + w[:, i2] > 1e-6)[0]
+            if not len(m):
+                continue
+            ax = q[1:] / sn
+            h1, h2 = self.h0[i1], self.h0[i2]
+            a = self.h0[iw] - h1
+            ln = float(np.linalg.norm(a))
+            v = v0[m]
+            s = np.clip(((v - h1) @ (a / ln) / ln - TWIST_SPAN[0]) / (TWIST_SPAN[1] - TWIST_SPAN[0]), 0.0, 1.0)
+            w1, w2 = w[m, i1][:, None], w[m, i2][:, None]
+            D1, D2 = self.D[i1], self.D[i2]
+            th = (ang * s)[:, None]
+            rel = v - h2
+            turned = rel * np.cos(th) + np.cross(ax, rel) * np.sin(th) + np.outer((rel @ ax), ax) * (1.0 - np.cos(th))
+            P = self.p[i1] + ((h2 - h1) + turned) @ D1.T
+            out[m] += (w1 + w2) * P - w1 * (v @ D1.T + self.T[i1]) - w2 * (v @ D2.T + self.T[i2])
+        return out
+
+    def _forearms(self):
+        """(forearm bone, its twist bone, wrist) of each arm, where neither is scaled."""
+        if self._fa is None:
+            ix = rig().index
+            self._fa = [tuple(ix[n + "." + s] for n in ("lowerarm01", "lowerarm02", "wrist")) for s in "LR"]
+        return [f for f in self._fa if f[0] not in self.bone_scale and f[1] not in self.bone_scale]
 
     def bone_point(self, bone, frac=0.0, offset=(0, 0, 0)):
         """World-of-character point on a posed bone: head + frac * (tail - head) + rotated offset."""

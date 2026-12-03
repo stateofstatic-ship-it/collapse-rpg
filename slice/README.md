@@ -74,7 +74,14 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   `render_people.py check` runs that over every frame and lists anything left in. It
   also follows the bone of each upper arm and forearm and lists an arm that passes
   through the body, through the other arm or through something carried (`CHECK_LIMBS=1`
-  lists the lesser overlaps too); it must end "0 left in, 0 arms through".
+  lists the lesser overlaps too). It measures how far each forearm is turned against
+  its own elbow hinge as well (0 thumb up, -90 palm to the biceps, +90 palm away) and
+  flags one turned past 100 degrees, which no forearm does; a posed key that asks for
+  more is let off by swinging its elbow round (`ease_elbow`). It must end
+  "0 left in, 0 arms through, 0 forearms over-turned".
+  A forearm's turn is spread along its length when the mesh is skinned
+  (`mhbuild.Human.skinned`): blended between two bones, a turned forearm collapsed to
+  under half its width at the cuff.
   `hands` renders close-ups of each hand, which is where a badly held thing shows.
   The family are layered (skin, outfit, item) so the family screen can tint skin.
   The hero and the family fight too. The hero's attack follows the weapon the rules put
@@ -82,14 +89,17 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   hunting rifle carried at port arms and mounted with the eye behind the scope, or the
   pry bar brought over the shoulder. The rifle has a one-piece sporter stock, which has
   no grip standing under it: the hand closes round the wrist of the stock behind the
-  bolt, the right elbow comes out at shoulder height when it is mounted, the butt is
+  bolt with the wood lying aslant across the palm, the left elbow hangs under the rifle
+  with the fore-end in the cup of that hand, the right elbow sits about level when it is
+  mounted, the butt is
   pulled into the shoulder (it may sink 3 cm into a coat, `h.soft`) and the neck leans
   until the eye is behind the scope with the cheek beside the comb (`cheek`). A handgun or a bar while standing and walking is
   one more item sheet over the unarmed hero (those frames are posed identically); the
   rifle takes both hands, so it has its own. The partner throws a straight right from
   a guard, the teen swings the hand that is not holding the phone, and the elder brings
   the cane down. A blow thrown by hand comes from the ground up (`footing`, in `jab`,
-  `swing_fist`, `chop` and `cane_blow`): it is wound up in a staggered stance with the
+  `swing_fist`, `chop`, `cane_blow`, the foes' knife `slash` and the two-handed bar
+  `smash`): it is wound up in a staggered stance with the
   weight on the rear foot and the hips and shoulders turned away; the foot opposite the
   striking hand strides in; the hips open first and the shoulders are dragged round
   after them; the rear foot turns on its ball with the heel up as the blow lands, and
