@@ -181,6 +181,8 @@ class Human:
         self.parts = {}
         self.deleted = set()
         self.props = []            # (object, bone index, rest matrix 4x4 relative to the bone head, layer)
+        self.state = {}            # what a pose says about the things held, beyond where the bones are (a string drawn, a bolt gone)
+        self.live = []             # fn(self), called once the props are placed: the parts of a held thing that move with state
         self.root = bpy.data.objects.new(name, None)
         bpy.context.collection.objects.link(self.root)
         self.rest_height = float(mh.to_blender(self.hv[self.body_verts()])[:, 2].max()
@@ -593,6 +595,8 @@ class Human:
             M[:3, 3] = self.p[bi]
             from mathutils import Matrix
             obj.matrix_local = Matrix((M @ rest).tolist())
+        for fn in self.live:
+            fn(self)
         self.pos = pos
         return pos
 

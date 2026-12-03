@@ -115,6 +115,13 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   the way `Person` does.
   Ground shadows are split into their own half-size sheets and normal maps are half
   size too, which keeps the sheets small without touching the colour detail.
+  Colour and normal sheets are atlases: a compressed texture costs the same per pixel
+  empty or full, and most of a grid cell is empty, so `pack` cuts each frame to what is
+  drawn in it and lays the pieces close (`atlas_pack`). `assets/people/atlas.json` lists,
+  per sheet, six numbers a frame (x, y, w, h in the atlas, then where that corner was in
+  its grid cell); `Person` draws a listed sheet by those regions and anything not listed
+  as a plain grid. No pixel of a frame changes. `render_people.py atlas` converts grid
+  sheets in place, and `PEOPLE_GRID=1` makes `pack` write plain grids.
   `render_people.py faces` renders the dialogue-box faces (512 x 600 close-ups), `lineup` and `portraits`
   make review images, `info` prints each look's height and frame fit, and `pack`
   re-packs from the cache (`tools/.people_cache`, not in git). A full render is about

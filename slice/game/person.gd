@@ -10,6 +10,10 @@ extends Node2D
 ## viewer. Sheets are drawn at half size. The ground shadow is its own sheet
 ## (already half size), drawn first.
 ##
+## A sheet is an atlas: its frames are cut to what is drawn in them and packed close
+## (atlas.json: six numbers a frame, row by row: where it is in the sheet, then where its
+## corner was in the frame's own cell). A sheet atlas.json does not list is a plain grid.
+##
 ## The hero can be armed (arm): "arms" lists, per weapon, a "carry" sheet drawn in
 ## place of some layers while standing and walking (a handgun or a bar is one more
 ## item layer over the same body; a rifle takes both hands, so it replaces all of
@@ -24,6 +28,8 @@ const FALLBACK := "driver"
 const DEFAULT_TONE := [Color(0.3, 0.18, 0.11), Color(0.82, 0.62, 0.46)]
 
 static var _index: Dictionary = {}
+static var _atlas: Dictionary = {}
+static var _atlas_read := false
 
 var look := ""
 var info: Dictionary = {}
@@ -32,6 +38,8 @@ var fidgets := true          ## play the gesture now and then while standing
 var walking := false: set = set_walking
 
 var _sprites: Array = []
+var _places: Array = []      # per sprite: its sheet's frame places (atlas.json), empty for a grid sheet
+var _feet: Array = []        # per sprite: the foot point in its sheet's cells
 var _shadow: Sprite2D
 var _arm: Dictionary = {}    # the weapon in hand: its "carry" and "strike" sheets (see arm)
 var _anim := ""
@@ -50,6 +58,18 @@ static func index() -> Dictionary:
 			if d is Dictionary:
 				_index = d
 	return _index
+
+
+## Where each frame of a sheet is (by file name, without .png), or nothing for a grid sheet.
+static func places(sheet: String) -> Array:
+	if not _atlas_read:
+		_atlas_read = true
+		var f := FileAccess.open("res://assets/people/atlas.json", FileAccess.READ)
+		if f != null:
+			var d: Variant = JSON.parse_string(f.get_as_text())
+			if d is Dictionary:
+				_atlas = d
+	return _atlas.get(sheet, [])
 
 
 static func make(look_name: String, face: int = 2, tone: Array = []) -> Person:
@@ -142,6 +162,8 @@ func setup(look_name: String, face: int = 2, tone: Array = []) -> void:
 			sp.material = Gfx.skin_material(t[0], t[1])
 		add_child(sp)
 		_sprites.append(sp)
+		_places.append([])
+		_feet.append(Vector2.ZERO)
 	facing = posmod(face, 8)
 	fidgets = _count("idle") > 1
 	_wait = randf_range(1.5, 7.0)
@@ -179,11 +201,16 @@ func arm(weapon: String) -> void:
 	_show(_col if was != "strike" else 0)
 
 
-## The sheet a layer is drawn from in this animation: the carried weapon's, for the layers it replaces.
+## The sheet a layer is drawn from in this animation: the carried weapon's, for the layers it
+## replaces. An attack can be drawn the same way: a weapon held and fired exactly as another
+## ("over": a .22 pistol as the 9 mm) has only its own layers, over that weapon's figure.
 func _sheet(anim: String, layer: String) -> Dictionary:
 	var c: Dictionary = _arm.get("carry", {})
 	if anim != "strike" and not c.is_empty() and layer in c.get("layers", []):
 		return c
+	var st: Dictionary = _arm.get("strike", {})
+	if anim == "strike" and st.has("over") and not (layer in st.get("layers", [])):
+		return info.get("arms", {}).get(st["over"], {}).get("strike", st)
 	return _a(anim)
 
 
@@ -196,10 +223,21 @@ func _use(anim: String) -> void:
 	for i in _sprites.size():
 		var sp: Sprite2D = _sprites[i]
 		var sh: Dictionary = _sheet(anim, layers[i])
-		sp.texture = Gfx.canvas_tex("people/%s%s%s" % [look, layers[i], sh["file"]])
-		sp.hframes = int(sh["cols"])
-		sp.vframes = int(info["rows"])
-		sp.offset = Vector2(sh["cw"], sh["ch"]) / 2.0 - Vector2(sh["fx"], sh["fy"])
+		var sheet := "%s%s%s" % [look, layers[i], sh["file"]]
+		sp.texture = Gfx.canvas_tex("people/" + sheet)
+		_places[i] = places(sheet)
+		_feet[i] = Vector2(sh["fx"], sh["fy"])
+		if _places[i].is_empty():
+			sp.region_enabled = false
+			sp.visible = true
+			sp.hframes = int(sh["cols"])
+			sp.vframes = int(info["rows"])
+			sp.offset = Vector2(sh["cw"], sh["ch"]) / 2.0 - _feet[i]
+		else:
+			sp.hframes = 1
+			sp.vframes = 1
+			sp.region_enabled = true
+			sp.region_filter_clip_enabled = true
 	# the shadow follows the clothes: a rifle held across the body throws its own
 	var ss: Dictionary = _sheet(anim, "_outfit" if "_outfit" in layers else "")
 	if ss.get("shadow", {}).is_empty():
@@ -219,8 +257,19 @@ func _show(col: int) -> void:
 	var a: Dictionary = _a(_anim)
 	_col = clampi(col, 0, int(a["n"]) - 1)
 	var fr := facing * int(a["cols"]) + int(a["first"]) + _col
-	for sp in _sprites:
-		sp.frame = fr
+	for i in _sprites.size():
+		var sp: Sprite2D = _sprites[i]
+		var at: Array = _places[i]
+		if at.is_empty():
+			sp.frame = fr
+			continue
+		var k := fr * 6
+		var w := float(at[k + 2])
+		var h := float(at[k + 3])
+		sp.visible = w > 0.0
+		if w > 0.0:
+			sp.region_rect = Rect2(float(at[k]), float(at[k + 1]), w, h)
+			sp.offset = Vector2(float(at[k + 4]) + w / 2.0, float(at[k + 5]) + h / 2.0) - _feet[i]
 	if _shadow.visible:
 		_shadow.frame = fr
 

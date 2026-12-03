@@ -17,6 +17,8 @@ ASSETS = sys.argv[1]
 OUT = sys.argv[2]
 os.makedirs(OUT, exist_ok=True)
 idx = json.load(open(os.path.join(ASSETS, "people.json")))
+_ap = os.path.join(ASSETS, "atlas.json")
+ATLAS = json.load(open(_ap)) if os.path.exists(_ap) else {}       # frame places of the sheets that are atlases
 TONES = {"hero_n": ((0.33, 0.2, 0.12), (0.85, 0.66, 0.48)), "hero_f": ((0.3, 0.17, 0.1), (0.78, 0.56, 0.4)),
          "hero_m": ((0.48, 0.32, 0.24), (0.99, 0.86, 0.76)), "partner": ((0.16, 0.09, 0.05), (0.48, 0.31, 0.2)),
          "teen": ((0.26, 0.15, 0.09), (0.72, 0.52, 0.36)), "child": ((0.3, 0.18, 0.11), (0.82, 0.62, 0.46)),
@@ -58,8 +60,17 @@ def draw(canvas, look, anim, facing, col, x, y, arm=None):
         canvas.alpha_composite(s, (x - d["fx"] * 2, y - d["fy"] * 2))
     for suf in idx[look]["layers"]:
         g = carry if suf in carry.get("layers", []) else a
-        t = sheet(os.path.join(ASSETS, "%s%s%s.png" % (look, suf, g["file"])))
-        k = t.crop((c * g["cw"], facing * g["ch"], (c + 1) * g["cw"], (facing + 1) * g["ch"]))
+        name = "%s%s%s" % (look, suf, g["file"])
+        t = sheet(os.path.join(ASSETS, name + ".png"))
+        at = ATLAS.get(name)
+        if at:          # an atlas: the frame's place in the sheet, and where its corner was in its cell
+            ax, ay, w, h, ox, oy = at[(facing * g["cols"] + c) * 6:(facing * g["cols"] + c) * 6 + 6]
+            if not w:
+                continue
+            k = Image.new("RGBA", (g["cw"], g["ch"]), (0, 0, 0, 0))
+            k.paste(t.crop((ax, ay, ax + w, ay + h)), (ox, oy))
+        else:
+            k = t.crop((c * g["cw"], facing * g["ch"], (c + 1) * g["cw"], (facing + 1) * g["ch"]))
         if suf == "_body":
             k = tint(k, TONES.get(look, TONES["child"]))
         canvas.alpha_composite(k, (x - g["fx"], y - g["fy"]))
