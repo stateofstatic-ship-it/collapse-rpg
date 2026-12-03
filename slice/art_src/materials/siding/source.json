@@ -1,0 +1,12 @@
+{
+ "source": "ambientCG",
+ "id": "WoodSiding009",
+ "name": "Wood Siding 009",
+ "url": "https://ambientcg.com/view?id=WoodSiding009",
+ "licence": "CC0 1.0",
+ "size_m": 1.4,
+ "mean_luma": 0.7507,
+ "slot": "siding",
+ "resolution": "1k",
+ "size_note": "ambientCG gives no dimensions; 8 boards per tile, set for ~17.5 cm lap exposure"
+}

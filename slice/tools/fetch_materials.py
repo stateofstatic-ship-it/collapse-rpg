@@ -158,7 +158,7 @@ def save(slot, pick):
         im = im.convert("RGB") if k != "rough" else im.convert("L")
         im.save(os.path.join(d, k + ".jpg"), quality=92)
     col = Image.open(os.path.join(d, "color.jpg")).convert("L").resize((64, 64))
-    meta["mean_luma"] = round(sum(col.getdata()) / (64 * 64 * 255.0), 4)
+    meta["mean_luma"] = round(sum(col.tobytes()) / (64 * 64 * 255.0), 4)
     if not meta.get("size_m"):
         meta["size_m"] = SLOTS[slot][2]
     meta["slot"] = slot
