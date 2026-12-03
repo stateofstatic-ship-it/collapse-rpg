@@ -71,21 +71,32 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   Whatever someone holds is built in the frame of their closed fist with the fingers
   wrapped to its size, and before a frame renders any hand, forearm or held thing that
   ended up inside a body, clothes or a prop is moved back out along the surface.
-  `render_people.py check` runs that over every frame and lists anything left in;
+  `render_people.py check` runs that over every frame and lists anything left in. It
+  also follows the bone of each upper arm and forearm and lists an arm that passes
+  through the body, through the other arm or through something carried (`CHECK_LIMBS=1`
+  lists the lesser overlaps too); it must end "0 left in, 0 arms through".
   `hands` renders close-ups of each hand, which is where a badly held thing shows.
   The family are layered (skin, outfit, item) so the family screen can tint skin.
   The hero and the family fight too. The hero's attack follows the weapon the rules put
   in their hands (`Person.arm`): a Micro 9 fired two-handed, a scoped bolt-action
   hunting rifle carried at port arms and mounted with the eye behind the scope, or the
-  pry bar brought over the shoulder. A handgun or a bar while standing and walking is
+  pry bar brought over the shoulder. The rifle has a one-piece sporter stock, which has
+  no grip standing under it: the hand closes round the wrist of the stock behind the
+  bolt, the right elbow comes out at shoulder height when it is mounted, the butt is
+  pulled into the shoulder (it may sink 3 cm into a coat, `h.soft`) and the neck leans
+  until the eye is behind the scope with the cheek beside the comb (`cheek`). A handgun or a bar while standing and walking is
   one more item sheet over the unarmed hero (those frames are posed identically); the
   rifle takes both hands, so it has its own. The partner throws a straight right from
   a guard, the teen swings the hand that is not holding the phone, and the elder brings
-  the cane down. A blow thrown by hand is wound up before it goes: the weight settles
-  on the rear foot with the hips and shoulders turned away, the foot opposite the
-  striking hand steps in, and the hips and then the shoulders come through behind the
-  arm (`lunge` with `plant`, in `jab`, `swing_fist`, `chop` and `cane_blow`); the game
-  holds the wound-up frame a moment so it reads. The Micro 9 is black and drawn a
+  the cane down. A blow thrown by hand comes from the ground up (`footing`, in `jab`,
+  `swing_fist`, `chop` and `cane_blow`): it is wound up in a staggered stance with the
+  weight on the rear foot and the hips and shoulders turned away; the foot opposite the
+  striking hand strides in; the hips open first and the shoulders are dragged round
+  after them; the rear foot turns on its ball with the heel up as the blow lands, and
+  each knee points where its foot points. `footing` takes the pelvis (where its middle
+  is, how far it has turned) and, for each foot, where its ball stands, how far the toes
+  are turned out and how high the heel is; the game holds the wound-up frame a moment so
+  it reads. The Micro 9 is black and drawn a
   quarter longer and taller than life, because at true size it is ten pixels of sprite.
   Something held in both hands is taken out of the body as a whole by
   its own pose, so the second hand never leaves it. `people.json` lists the hero's
