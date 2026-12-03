@@ -30,9 +30,10 @@ from mathutils import Euler, Vector
 from bpy_extras.object_utils import world_to_camera_view
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.environ.get("HOUSE_OUT") or os.path.join(ROOT, "assets", "houses")
 MATS = os.environ.get("HOUSE_MATS", "proc")
 TIER = int(os.environ.get("HOUSE_TIER", "0"))
+# the game reads tier 0 from assets/houses and tier N from assets/houses/t<N>
+OUT = os.environ.get("HOUSE_OUT") or os.path.join(ROOT, "assets", "houses", *(["t%d" % TIER] if TIER else []))
 SAMPLES = int(sys.argv[1]) if len(sys.argv) > 1 and __name__ == "__main__" else 32
 ONLY = [int(a) for a in sys.argv[2:]] if __name__ == "__main__" else []
 os.makedirs(OUT, exist_ok=True)

@@ -42,7 +42,8 @@ import render_houses as rh  # noqa: E402
 
 TIER = os.environ.get("PROPS_TIER")
 CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".props_cache" + ("_t" + TIER if TIER else ""))
-SHEET = os.environ.get("PROPS_SHEET") or os.path.join(rh.ROOT, "assets", "props3d.png")
+# the game reads tier 0 from props3d.png and tier N from props3d_t<N>.png
+SHEET = os.environ.get("PROPS_SHEET") or os.path.join(rh.ROOT, "assets", "props3d%s.png" % ("_t" + TIER if TIER and TIER != "0" else ""))
 INDEX = os.path.splitext(SHEET)[0] + ".json"
 os.makedirs(CACHE, exist_ok=True)
 SAMPLES = int(sys.argv[1]) if len(sys.argv) > 1 else 32

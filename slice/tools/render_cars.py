@@ -25,8 +25,9 @@ from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
 
 import render_houses as rh  # noqa: E402
 
-OUT = os.environ.get("CARS_OUT") or os.path.join(rh.ROOT, "assets", "cars")
 TIER = os.environ.get("CARS_TIER")
+# the game reads tier 0 from assets/cars and tier N from assets/cars/t<N>
+OUT = os.environ.get("CARS_OUT") or os.path.join(rh.ROOT, "assets", "cars", *(["t" + TIER] if TIER and TIER != "0" else []))
 os.makedirs(OUT, exist_ok=True)
 SAMPLES = int(sys.argv[1]) if len(sys.argv) > 1 else 32
 ONLY = sys.argv[2:]
