@@ -99,8 +99,8 @@ M = 0.73                    # tile units per metre
 SS = 2                      # supersample: sheet pixels per screen pixel
 CELL_W, CELL_H = 400, 384   # render frame at 2x: room for a lunge or a bar swung overhead; sheets are trimmed tighter
 FOOT_X, FOOT_Y = 200, 328
-GROUND_R = 1.3              # metres of ground round the feet that catch the shadow in a strike (a lunge reaches past 1 m)
-GROUND_STAND = 0.75         # and in every other pose: ground costs far more to render than figure, so no more than is needed
+GROUND_R = 0.75             # metres of ground round the feet that catch the shadow. The same in every pose, so a
+                            # shadow does not grow when someone lunges; ground also costs far more to render than figure
 ROWS = 8
 WALK = 11
 FIDGET = (0.0, 0.12, 0.35, 0.65, 0.88, 1.0)   # pose A to pose B, eased, one sheet column each
@@ -3421,11 +3421,8 @@ def render_look(name):
     cols = [int(c) for c in os.environ.get("PEOPLE_COLS", "").split(",") if c] or range(len(frames))
     cols = [c for c in cols if c < len(frames)]
     rows = [int(c) for c in os.environ.get("PEOPLE_ROWS", "").split(",") if c] or range(ROWS)
-    wide = set(range(1, 1 + len(poses["strike"]))) if "strike" in poses else set()
     for col in cols:
         put(h, frames[col])
-        k = 1.0 if col in wide else GROUND_STAND / GROUND_R
-        ground.scale = (k, k, 1.0)
         for f in rows:
             ROOT_OBJ.rotation_euler = (0, 0, facing_angle(f))
             for suffix, vis, holdout, shadow in passes_for(name, lo):
@@ -3500,15 +3497,9 @@ def _half(n):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-# where the shadow-catching disc of ground is in the render frame (the wide one for a strike)
+# where the shadow-catching disc of ground is in the render frame
 _yy, _xx = np.mgrid[0:CELL_H, 0:CELL_W]
-
-
-def _disc(r):
-    return ((_xx - FOOT_X) / (r * M * rh.PX_PER_UNIT * SS + 3)) ** 2 + ((_yy - FOOT_Y) / (r / 2 * M * rh.PX_PER_UNIT * SS + 3)) ** 2 <= 1.0
-
-
-DISC = {True: _disc(GROUND_R), False: _disc(GROUND_STAND)}
+DISC = ((_xx - FOOT_X) / (GROUND_R * M * rh.PX_PER_UNIT * SS + 3)) ** 2 + ((_yy - FOOT_Y) / (GROUND_R / 2 * M * rh.PX_PER_UNIT * SS + 3)) ** 2 <= 1.0
 
 
 def pack(name):
@@ -3544,7 +3535,6 @@ def pack(name):
         # sheet at half size, and the figure's cells no longer have to be wide enough to hold it.
         # The normal pass has no ground in it, so its alpha is the figure alone.
         shadow = {}
-        disc = DISC[file == "_strike"]
         for suf, cells in layers.items():
             for key, (a, n) in cells.items():
                 ca, na = a[..., 3].astype(np.int32), n[..., 3].astype(np.int32)
@@ -3552,11 +3542,11 @@ def pack(name):
                     # one pixel wider than the figure, so its soft outline is not taken for shadow
                     wide = np.asarray(Image.fromarray(na.astype(np.uint8)).filter(ImageFilter.MaxFilter(3))).astype(np.int32)
                     sh = np.clip(ca - wide, 0, 255).astype(np.uint8)
-                    sh[~disc] = 0
+                    sh[~DISC] = 0
                     grown = sh
                     for _ in range(2):      # run the shadow in under the feet so no gap shows at the shoes
                         grown = np.asarray(Image.fromarray(grown).filter(ImageFilter.MaxFilter(7)))
-                    shadow[key] = np.where(wide > 0, grown, sh) * disc
+                    shadow[key] = np.where(wide > 0, grown, sh) * DISC
                 a[..., 3] = np.minimum(ca, na).astype(np.uint8)
 
         def box(alphas):

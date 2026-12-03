@@ -1240,7 +1240,8 @@ func debug_scene(name: String) -> void:
 			finish_family()
 			s.items["rifle"] = 1
 			s.ledger["rounds"] = 15
-			m.start_battle("pump_four", func() -> void: pass)
+			# SHOT_FIGHT picks another fight for the agent check: carjack, night_attempt, range
+			m.start_battle(OS.get_environment("SHOT_FIGHT") if OS.has_environment("SHOT_FIGHT") else "pump_four", func() -> void: pass)
 		"garage":
 			quick_defaults()
 			finish_family()

@@ -119,6 +119,10 @@ func _shot_later(spec: String) -> void:
 	if OS.has_environment("ZOOM") and world != null and world.has_method("zoom_view"):
 		world.zoom_view(float(OS.get_environment("ZOOM")))
 		await get_tree().create_timer(0.3).timeout
+	if OS.has_environment("SHOT_AT") and world is BattleView:      # centre a fight shot on a cell: SHOT_AT=7,3
+		var at := OS.get_environment("SHOT_AT").split(",")
+		var bv: BattleView = world
+		bv.camera.position = bv.cpos(Vector2i(int(at[0]), int(at[1])))
 	if OS.has_environment("TURN") and world != null and world.has_method("turn_view"):
 		var bad := 0
 		for k in int(OS.get_environment("TURN")):
