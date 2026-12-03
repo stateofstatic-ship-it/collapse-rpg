@@ -8,12 +8,14 @@ const BLOCKS_PER_WEEK := 3
 const CARD_LIMIT := 2000
 const SCENES := {1: "cookout", 4: "pump_four", 5: "the_blow", 8: "eve"}
 const BEDROCK_NAMES := {"water": "Water", "pantry": "Pantry", "warmth": "Warmth", "medicine": "Medicine", "circle": "Circle", "plan": "Plan", "skills": "Skills"}
-const GEAR := {
-	"_note": "Gear Run prices: rough 2020s retail (hypothesis). Placeholder until the prep-kit thread's catalog lands.",
-	"food_bucket": 120, "water_jugs": 30, "med_bag": 250,
-	"fuel_can": 45, "spare_parts": 150, "handheld_radio": 35, "shortwave": 80, "oil_lantern": 30,
-	"camp_stove": 70, "body_armor": 450, "pistol": 550,
-}
+## Gear Run: a day at the outfitter, surplus and grocery stores. Up to this many
+## different items (any number of each) per run. Catalog: items.json records with a price.
+const GEAR_LINES := 6
+const AISLES: Array[String] = ["Food", "Water", "Warmth and cooking", "Power", "Medical", "Radio and electronics", "Vehicle and tools", "Defense"]
+## Small track gain per unit bought, by aisle (prep90.md tracks, about two blocks a level).
+const AISLE_TRACK := {"Food": "stores", "Water": "stores", "Medical": "medical", "Radio and electronics": "radio", "Defense": "arms"}
+## Item fields that count toward a fridge-card item wherever the goods sit (prep90.md: Bedrock water and food count wherever they sit).
+const STOCK_FIELDS := {"food": ["food_days", "staples_days"], "water": ["water_days"], "kits": ["kits"]}
 
 
 static func activities() -> Array:
@@ -56,6 +58,8 @@ static func blocker(s: GameState, a: Dictionary) -> String:
 		return "Too late: orders after Oct 17 miss Day Zero"
 	if a.has("weeks") and not (s.week in a["weeks"]):
 		return "Cohorts start weeks 2, 4, 6"
+	if a.has("max") and int(s.activity_counts.get(a["id"], 0)) >= int(a["max"]):
+		return "Twice at most"
 	if a.has("per_week") and int(s.activity_counts.get("%s@%d" % [a["id"], s.week], 0)) >= int(a["per_week"]):
 		return "Once a week"
 	if a.has("req") and not Rules.check(s, a["req"]):
@@ -63,6 +67,10 @@ static func blocker(s: GameState, a: Dictionary) -> String:
 		match String(r[0]):
 			"buyin":
 				return "Needs family Buy-in %d" % int(r[1])
+			"buyin_role":
+				if not Rules.check_one(s, r):
+					return "Needs %s Buy-in %d" % [s.members[r[1]]["name"], int(r[2])]
+				return "Already done"
 			"has_vehicle":
 				return "Needs a vehicle"
 			"flag":
@@ -139,10 +147,13 @@ static func _run(s: GameState, a: Dictionary, pick: String) -> Array:
 				else:
 					s.add_log("Drill without rally cards: everyone agrees to meet at home, nothing written down.")
 				s.add_buyin(2)
+			"sick_day":
+				s.blocks_used -= 1
+				s.add_log("Called in sick: one more block this week.")
 			"family_time":
 				s.set_flag("family_week_%d" % s.week)
 			"gear":
-				s.flags["gear_left"] = 4
+				s.flags["gear_lines"] = []
 				out.append(ev)
 			_:
 				out.append(ev)
@@ -157,16 +168,79 @@ static func teachable_skills(s: GameState) -> Array:
 	return out
 
 
-## Gear Run: one item from the shop list, no block cost once the Gear Run block is booked.
+static func catalog() -> Dictionary:
+	var out := {}
+	var db: Dictionary = Rules.db("items")["items"]
+	for id in db:
+		if db[id].has("price"):
+			out[id] = db[id]
+	return out
+
+
+static func price(id: String) -> int:
+	return int(Rules.db("items")["items"].get(id, {}).get("price", 0))
+
+
+## Why an item cannot go in the cart now, or "".
+static func gear_blocker(s: GameState, id: String) -> String:
+	var rec: Dictionary = Rules.db("items")["items"].get(id, {})
+	if not rec.has("price"):
+		return "Not sold here"
+	if not s.flags.has("gear_lines"):
+		return "Book a Gear Run first"
+	var lines: Array = s.flags["gear_lines"]
+	if not (id in lines) and lines.size() >= GEAR_LINES:
+		return "The cart is full: %d kinds of item a run" % GEAR_LINES
+	if int(rec["price"]) > spendable(s):
+		return "Needs $%d" % int(rec["price"])
+	return ""
+
+
+## Gear Run: buy one unit. No block cost once the Gear Run block is booked.
 static func buy_gear(s: GameState, id: String) -> bool:
-	if not GEAR.has(id) or int(GEAR[id]) > spendable(s) or int(s.flags.get("gear_left", 0)) <= 0:
+	if gear_blocker(s, id) != "":
 		return false
-	s.flags["gear_left"] = int(s.flags["gear_left"]) - 1
-	pay(s, int(GEAR[id]))
+	var rec: Dictionary = Rules.db("items")["items"][id]
+	var lines: Array = s.flags["gear_lines"]
+	if not (id in lines):
+		lines.append(id)
+	pay(s, int(rec["price"]))
 	s.items[id] = int(s.items.get(id, 0)) + 1
-	if id == "food_bucket" or id == "water_jugs":
-		s.tracks["stores"] = minf(3.0, float(s.tracks["stores"]) + 0.1)
+	if rec.has("flag"):
+		s.set_flag(rec["flag"])
+	var tr: String = AISLE_TRACK.get(String(rec.get("aisle", "")), "")
+	if tr != "":
+		s.tracks[tr] = minf(3.0, float(s.tracks.get(tr, 0.0)) + 0.1)
+	s.activity_counts["gear_spent"] = int(s.activity_counts.get("gear_spent", 0)) + int(rec["price"])
 	return true
+
+
+## Close the cart at the end of a run.
+static func end_gear_run(s: GameState) -> void:
+	s.flags.erase("gear_lines")
+
+
+## Food-, water- or kit-days on hand: the ledger plus goods still in buckets,
+## jugs and bags, in the house or loaded in a vehicle.
+static func stock(s: GameState, key: String) -> int:
+	var n := s.led(key)
+	var db: Dictionary = Rules.db("items")["items"]
+	var places: Array = [s.items]
+	for v in s.vehicles:
+		places.append(v["load"])
+	for place in places:
+		for id in place:
+			for f in STOCK_FIELDS.get(key, []):
+				n += int(db.get(id, {}).get(f, 0)) * int(place[id])
+	return n
+
+
+## The Go Kit against prep90's scale: what is loaded, by catalog value.
+static func kit_value(v: Dictionary) -> int:
+	var n := 0
+	for id in v["load"]:
+		n += price(id) * int(v["load"][id])
+	return n
 
 
 # ------------------------------------------------------------------ weeks
@@ -202,6 +276,9 @@ static func end_week(s: GameState) -> void:
 			s.set_flag("bedrock_met_" + k)
 			s.add_buyin(3)
 			s.add_log("Bedrock met: %s. Family Buy-in +3." % BEDROCK_NAMES[k])
+	if s.flag("second") and s.week >= 6:
+		pay(s, 150)
+		s.add_log("The Second: $150 repaid.")
 	if s.week == 4 or s.week == 8:
 		var owed := s.card - 500
 		if owed > 0:
@@ -222,7 +299,7 @@ static func fridge_gap(s: GameState) -> String:
 
 ## The seven Bedrock items (plan.md), each {met, need}.
 static func bedrock(s: GameState) -> Dictionary:
-	var water := s.led("water") + s.led("heater_water")
+	var water := stock(s, "water") + s.led("heater_water")
 	var skills_at := 0
 	for k in GameState.TRANSFERABLE:
 		if s.skill_base("hero", k) >= 35 or s.skill_base("teen", k) >= 35:
@@ -230,10 +307,10 @@ static func bedrock(s: GameState) -> Dictionary:
 	var circle := s.trusting_households(2)
 	return {
 		"water": {"met": water >= 14 and s.flag("filter"), "need": "%d of 14 water-days%s" % [water, "" if s.flag("filter") else ", no filter"]},
-		"pantry": {"met": s.led("food") >= 30, "need": "%d of 30 food-days" % s.led("food")},
+		"pantry": {"met": stock(s, "food") >= 30, "need": "%d of 30 food-days" % stock(s, "food")},
 		"warmth": {"met": s.flag("stove") and s.flag("co_alarm") and s.led("heat") >= 30, "need": "%d of 30 heat-days%s" % [s.led("heat"), "" if s.flag("co_alarm") else ", no CO alarm"]},
-		"medicine": {"met": s.led("kits") >= 2 and s.led("inhalers") >= 90 and int(s.members["partner"]["buyin"]) >= 40,
-			"need": "%d of 90 inhaler-days, %d of 2 kits, {partner.name} Buy-in %d of 40" % [s.led("inhalers"), s.led("kits"), int(s.members["partner"]["buyin"])]},
+		"medicine": {"met": stock(s, "kits") >= 2 and s.led("inhalers") >= 90 and int(s.members["partner"]["buyin"]) >= 40,
+			"need": "%d of 90 inhaler-days, %d of 2 kits, {partner.name} Buy-in %d of 40" % [s.led("inhalers"), stock(s, "kits"), int(s.members["partner"]["buyin"])]},
 		"circle": {"met": circle >= 3, "need": "%d of 3 trusting households" % circle},
 		"plan": {"met": s.flag("rally_cards") and s.flag("rally_rehearsed"), "need": ("rally cards" if not s.flag("rally_cards") else "") + ("" if s.flag("rally_rehearsed") else " not rehearsed")},
 		"skills": {"met": skills_at >= 2, "need": "%d of 2 transferable skills at 35" % skills_at},

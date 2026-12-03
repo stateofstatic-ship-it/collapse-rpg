@@ -151,6 +151,28 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   weight, harden it (tarp, battery off, ferrite chokes, inline suppressors with an
   Electronics 50 gate that can backfire, a surge plug that does nothing), Seal the
   Spares in a shielded bag, Power Kit. A tarp gives nothing to small gear inside.
+- Gear Run catalog (Act 0 kit): 47 items in eight aisles (food, water, warmth and
+  cooking, power, medical, radio and electronics, vehicle and tools, defense), every
+  piece of prep90's Go Kit table and the owner's real vehicle loadout under generic
+  names. Each item has a price (rough 2020s US retail, hypothesis), a weight, a
+  "Fridge card" or "A bet" label and a plain-words card on what really works
+  (`works`: yes, catch or no; the UV wand, the induction plate and the EMF meter
+  are the honest no's). Records with a `price` in `content/items.json` are the
+  catalog; `_sources` holds the checks behind the cards. A Gear Run is one block for
+  up to six kinds of item, any number of each. Jugs, buckets and bags count toward
+  the fridge card wherever they sit, the Go Kit vehicle included.
+- Paying for a kit: Take Out the Second ($15,000 home-equity loan, signed by the
+  partner at Buy-in 60, $150 a week back from week 6) and Call In Sick (a fourth
+  block, twice at most, Job standing -15), both from prep90.
+- Garage: Load everything that fits, Unload everything, the loaded kit's value
+  against prep90's $9,000 to $11,000, and the Shield Test (free with a radio or
+  phone, once a week, tarp only): "Blocks Wi-Fi, Leaks AM", Buy-in +2 and Strain -5,
+  never a change to the loss roll.
+- What the kit does in Act 1: sealed beans, rice and lentils are a separate
+  "staples" ledger eaten only with a fire (the wood stove, or the camp stove and
+  propane); a 20 lb cylinder is 40 cook-days, 120 with a thermal cooker; wool halves
+  the Strain of a cold night; plates worn after the flash add Profile +3 (the fight
+  rule for plates lives in `core/combat.gd`).
 - Day Zero: the flash rolls every device (post-2005 vehicles 95% Dead, all other
   unshielded electronics 75%, Old Iron 10%, panels and sealed gear 5%; survivors are
   Worn), then a dark walk off TV Highway at 2 tiles of sight.
@@ -164,6 +186,7 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
 
 ```
 godot --headless --path . -s tests/smoke.gd          # core rules
+godot --headless --path . -s tests/kit.gd            # Act 0 kit: catalog, Gear Run, Second, garage, Act 1 kit rules
 godot --headless --path . -s tests/bot.gd -- --seeds=4   # 5 personas x seeds, pacing model, Bedrock gates
 # add --detail for one full run per persona; BOT_TRACE=<persona> prints Buy-in, Bedrock, money and Profile each week
 python3 tools/make_content.py                         # rebuild content JSON and lint dialogue

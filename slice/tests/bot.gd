@@ -137,7 +137,15 @@ func run(p: String, seed_v: int) -> Dictionary:
 	for e in s.week_log:
 		if String(e["id"]) in BEDROCK_ACTS:
 			bblocks += int(Act0.activity(e["id"])["blocks"])
-	act0_end = {"bedrock": Act0.bedrock_count(s), "unmet": unmet, "money": s.money, "card": s.card, "buyin": s.buyin_avg(),
+	var kit := 0
+	for v in s.vehicles:
+		if v["kind"] != "family_car":
+			kit += Act0.kit_value(v)
+	var kblocks := 0
+	for e in s.week_log:
+		if String(e["id"]) in KIT_ACTS:
+			kblocks += int(Act0.activity(e["id"])["blocks"])
+	act0_end = {"kit_value": kit, "kit_blocks": kblocks, "gear_spent": int(s.activity_counts.get("gear_spent", 0)), "bedrock": Act0.bedrock_count(s), "unmet": unmet, "money": s.money, "card": s.card, "buyin": s.buyin_avg(),
 		"profile": s.profile, "unused": unused_blocks, "bedrock_blocks": bblocks}
 	seg = "dayzero"
 	_dayzero()
@@ -173,6 +181,8 @@ func run(p: String, seed_v: int) -> Dictionary:
 		"fights": fights.size(), "fight_rounds": _mean(fights, "rounds"), "fight_minutes": _mean(fights, "minutes"),
 		"rounds_spent": _sum(fights, "ammo"), "kills": s.kills.size(), "words_read": words, "knocks": knocks.size(),
 		"profile_act1_day2": profile_d2,
+		"kit_value_day_zero": act0_end["kit_value"], "kit_blocks": act0_end["kit_blocks"], "gear_spent": act0_end["gear_spent"],
+		"staples_left": s.led("staples"), "propane_left": s.led("propane"),
 	}
 	# Bedrock and Bets gates (bible section 6): the Bedrock-first planner meets all
 	# seven items in 9 to 13 blocks and finishes Act 1; every persona, even below
@@ -228,10 +238,19 @@ func _family() -> void:
 const PLANS := {
 	"talker": ["sunday_dinner", "water_order", "clinic_visit", "porch_rounds", "paper_day", "warm_room", "bulk_run", "porch_rounds", "family_drill", "pharmacy_run", "porch_rounds", "library_day", "night_class", "antenna_day", "shield_kit", "dig_beds", "sunday_dinner", "overtime", "bulk_run", "porch_rounds", "ruck", "sunday_dinner", "overtime", "sunday_dinner"],
 	"fighter": ["counter_day", "water_order", "bulk_run", "warm_room", "porch_rounds", "clinic_visit", "paper_day", "family_drill", "counter_day", "sunday_dinner", "porch_rounds", "night_class", "pharmacy_run", "ruck", "porch_rounds", "sunday_dinner", "buy_truck", "wrench_day", "overtime", "ruck", "sunday_dinner", "overtime", "ruck", "sunday_dinner"],
-	"go_kit": ["buy_rig", "water_order", "sunday_dinner", "clinic_visit", "warm_room", "porch_rounds", "power_kit", "seal_spares", "gear_run", "paper_day", "family_drill", "porch_rounds", "gear_run", "go_kit", "bulk_run", "porch_rounds", "counter_day", "antenna_day", "sunday_dinner", "overtime", "go_kit", "sunday_dinner", "overtime", "sunday_dinner"],
+	"go_kit": ["water_order", "clinic_visit", "sunday_dinner", "sunday_dinner", "warm_room", "porch_rounds", "sunday_dinner", "paper_day", "family_drill", "buy_rig", "porch_rounds", "power_kit", "seal_spares", "porch_rounds", "gear_run", "sick_day", "gear_run", "gear_run", "gear_run", "sick_day", "gear_run", "go_kit", "gear_run", "gear_run", "go_kit", "pharmacy_run"],
 	"skeptic": ["overtime", "overtime", "bulk_run", "sunday_dinner", "overtime", "cash_out", "overtime", "sunday_dinner", "overtime", "overtime", "sunday_dinner", "overtime", "overtime", "sunday_dinner", "overtime", "overtime", "sunday_dinner", "overtime", "overtime", "sunday_dinner", "overtime", "overtime", "sunday_dinner", "overtime"],
 	"bedrock": [],
 }
+## Activities that build the Go Kit, for prep90's "about 16 blocks and $9,000 to $11,000".
+const KIT_ACTS := ["buy_rig", "buy_truck", "gear_run", "power_kit", "seal_spares", "go_kit", "counter_day", "antenna_day", "shield_kit"]
+## The go_kit persona's shopping list: Prime's real loadout (collapse-rpg-prime-real-kit)
+## in catalog items, bought in this order. The battery station and five panels come from Power Kit.
+const JEEP_KIT := [["food_bucket", 10], ["water_filter", 1], ["med_bag", 1], ["staples_bucket", 5], ["camp_stove", 1], ["propane_tank", 1],
+	["thermal_cooker", 1], ["tuna_case", 4], ["wool", 1], ["handheld_radio", 4], ["shortwave", 1], ["nimh_cells", 1],
+	["body_armor", 1], ["carbine", 1], ["revolver", 1], ["pistol", 1], ["ammo_box", 4], ["spare_parts", 1], ["fuel_can", 2],
+	["antiseptic_wipes", 1], ["alcohol_97", 1], ["prussian_blue", 1], ["multivitamins", 1], ["spices", 1], ["uv_wand", 1],
+	["induction_plate", 1], ["rad_counter", 1], ["emf_meter", 1], ["tablet", 2], ["laptop", 1], ["phone", 2]]
 ## Activities that buy a Bedrock item, for the block count against prep90's 9 to 13.
 const BEDROCK_ACTS := ["water_order", "bulk_run", "warm_room", "clinic_visit", "pharmacy_run", "porch_rounds", "paper_day", "family_drill", "night_class"]
 ## Hub stations by planner category (hub.gd _station).
@@ -286,6 +305,11 @@ func _week() -> void:
 			if Act0.check_pin(s, th, i):
 				t(5.0)
 	var plan: Array = PLANS[persona]
+	# The kit builder signs the Second as soon as the partner will (prep90: the kit takes the Second and a sick day).
+	if persona == "go_kit" and Act0.blocker(s, Act0.activity("take_second")) == "":
+		walk(_spot("bus"))
+		t(SEC_BOOK)
+		Act0.book(s, "take_second")
 	var guard := 0
 	while Act0.blocks_left(s) > 0 and guard < 24:
 		guard += 1
@@ -422,19 +446,25 @@ func _incoming(k: String) -> int:
 func _act0_event(ev: Array) -> void:
 	match String(ev[0]):
 		"gear":
-			for id in ["food_bucket", "food_bucket", "med_bag", "fuel_can"]:
-				Act0.buy_gear(s, id)
-				t(6.0)
+			if persona == "go_kit":
+				for pair in JEEP_KIT:
+					while Devices.owned(s, pair[0]) < int(pair[1]) and Act0.buy_gear(s, pair[0]):
+						t(4.0)
+			else:
+				for id in ["food_bucket", "food_bucket", "med_bag", "fuel_can"]:
+					Act0.buy_gear(s, id)
+					t(6.0)
+			Act0.end_gear_run(s)
 		"garage":
 			t(60.0)
 			for v in s.vehicles:
 				if v["kind"] == "family_car":
 					continue
+				if s.flag("seal_bag"):
+					for id in ["handheld_radio", "phone", "laptop", "shortwave", "tablet", "rad_counter"]:
+						Devices.seal(s, id)
 				if s.flag("go_kit"):
-					for id in s.items.keys():
-						if id in ["food_bucket", "med_bag", "fuel_can", "power_station", "solar_panel", "water_filter", "camp_stove"]:
-							while int(s.items.get(id, 0)) > 0 and Devices.load_item(s, v, id, true):
-								pass
+					Devices.load_all(s, v)
 					for opt in ["tarp", "battery_off", "ferrites"]:
 						if not (opt in v.get("mods", [])):
 							Devices.toggle_mod(s, v, opt)
@@ -491,10 +521,7 @@ func _event(ev: Array) -> void:
 			_act0_event(ev)
 		"flash_report":
 			Devices.flash(s)
-			Act1.unpack(s, s.items)
-			for v in s.vehicles:
-				if v["kind"] != "family_car":
-					Act1.unpack(s, v["load"])
+			Act1.after_flash(s)
 			s.flags["vehicle_at"] = "home"
 			t(40.0)
 

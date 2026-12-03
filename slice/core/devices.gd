@@ -189,3 +189,43 @@ static func try_restore(s: GameState, v: Dictionary) -> String:
 		v["worn"] = true
 		return "ok"
 	return "failed"
+
+
+## Units owned anywhere before the flash: house, sealed bag and every vehicle.
+static func owned(s: GameState, id: String) -> int:
+	var n := int(s.items.get(id, 0)) + int(s.shielded.get(id, 0))
+	for v in s.vehicles:
+		n += int(v["load"].get(id, 0))
+	return n
+
+
+## Load every house item that fits, heaviest last. Returns the units moved.
+static func load_all(s: GameState, v: Dictionary) -> int:
+	var db: Dictionary = Rules.db("items")["items"]
+	var ids: Array = s.items.keys()
+	ids.sort_custom(func(a: String, b: String) -> bool: return float(db.get(a, {}).get("weight", 1)) < float(db.get(b, {}).get("weight", 1)))
+	var n := 0
+	for id in ids:
+		while int(s.items.get(id, 0)) > 0 and load_item(s, v, id, true):
+			n += 1
+	return n
+
+
+static func shield_test_blocker(s: GameState) -> String:
+	if working_count(s, "handheld_radio") + working_count(s, "shortwave") + working_count(s, "phone") <= 0:
+		return "Needs a radio or a phone"
+	if s.flag("shield_test_%d" % s.week):
+		return "Done this week"
+	return ""
+
+
+## The Shield Test (prep90.md Go Kit): shows what the shield blocks, never the
+## pulse odds. A pass gives Buy-in +2 and the hero Strain -5 and changes no roll.
+static func shield_test(s: GameState, v: Dictionary) -> String:
+	if shield_test_blocker(s) != "":
+		return shield_test_blocker(s)
+	s.set_flag("shield_test_%d" % s.week)
+	s.add_buyin(2)
+	s.add_strain("hero", -5)
+	s.add_log("Shield Test: blocks Wi-Fi, leaks AM.")
+	return "You put a phone under the tarp and walk away. Its Wi-Fi drops: [b]Blocks Wi-Fi[/b]. A portable AM radio set on the seat still plays the ball game, faint: [b]Leaks AM[/b].\n\n[How it works] Wi-Fi sits at 2.4 to 5 GHz. Most of a high-altitude pulse's early energy sits far lower, below a few hundred MHz, and the open floor side leaks there. The test raises the family's confidence (Buy-in +2, your Strain -5). It does not change the odds the vehicle survives: those stay at %d%%." % vehicle_chance(v)

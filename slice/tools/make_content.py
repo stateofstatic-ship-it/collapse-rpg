@@ -105,7 +105,7 @@ ENCOUNTERS = {
         "tiles": "concrete",
         "cover": [[4, 4, "full"], [5, 4, "full"], [8, 6, "half"], [2, 7, "half"]],
         "props": {"car": [[4, 4]], "crate": [[8, 6], [2, 7]]},
-        "party_cells": [[2, 8], [3, 8], [1, 8]], "allies": ["partner", "teen", "elder"],
+        "party_cells": [[2, 8], [3, 8], [1, 8], [2, 9]], "allies": ["partner", "teen", "elder"],
         "enemies": [
             {"name": "Thief with a bar", "look": "thief", "cell": [8, 2], "hp": 35, "ap": 5, "skill": 30, "weapon": "tool", "strain": 45, "discipline": 3, "grain": "bolts", "leader": True},
             {"name": "Lookout", "look": "lookout", "cell": [10, 3], "hp": 30, "ap": 5, "skill": 25, "weapon": "knife", "strain": 50, "discipline": 3, "grain": "bolts"}],

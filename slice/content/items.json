@@ -1,13 +1,17 @@
 {
- "_note": "Item records (tech.md content pipeline). tier sets the Stopped Clocks dead chance (f4.md Dead tiers). The prep-kit catalog is owned by another thread; these are the slice's placeholders.",
+ "_note": "Item records (tech.md content pipeline). tier sets the Stopped Clocks dead chance (f4.md Dead tiers). Records with a price are the Gear Run catalog (prep90.md Go Kit table, generic names): aisle, bedrock (the fridge-card item it feeds), works (yes, catch or no) and card (the real-world check, plain words). Prices are rough 2020s US retail (hypothesis).",
  "items": {
   "phone": {
-   "name": "Phone",
+   "name": "Spare phone with offline maps",
    "weight": 0.5,
    "tier": "handheld",
    "tags": [
     "device"
-   ]
+   ],
+   "price": 150,
+   "aisle": "Radio and electronics",
+   "works": "catch",
+   "card": "Offline maps work while the satellites do. Seal it."
   },
   "laptop": {
    "name": "Laptop",
@@ -15,7 +19,11 @@
    "tier": "plugged",
    "tags": [
     "device"
-   ]
+   ],
+   "price": 600,
+   "aisle": "Radio and electronics",
+   "works": "catch",
+   "card": "Plugged in during a pulse, the line carries it in. Seal a spare."
   },
   "handheld_radio": {
    "name": "Handheld two-way radio",
@@ -25,7 +33,11 @@
     "device",
     "radio"
    ],
-   "hours": 200
+   "hours": 200,
+   "price": 35,
+   "aisle": "Radio and electronics",
+   "works": "catch",
+   "card": "Talks a few miles. Has a circuit: seal a spare."
   },
   "shortwave": {
    "name": "Shortwave receiver",
@@ -34,24 +46,36 @@
    "tags": [
     "device",
     "radio"
-   ]
+   ],
+   "price": 80,
+   "aisle": "Radio and electronics",
+   "works": "yes",
+   "card": "Hears distant stations and nets when local ones are dark."
   },
   "power_station": {
-   "name": "Battery power station",
+   "name": "2 kWh battery station",
    "weight": 43,
    "tier": "inverter",
    "tags": [
     "device",
     "power"
-   ]
+   ],
+   "price": 1000,
+   "aisle": "Power",
+   "works": "catch",
+   "card": "Runs radios, lights and a nebulizer. An inverter: unsealed in a pulse it is likely dead. Too heavy for the shielding bag."
   },
   "solar_panel": {
-   "name": "Folding solar panel",
+   "name": "125 W folding panel",
    "weight": 12,
    "tier": "panel",
    "tags": [
     "power"
-   ]
+   ],
+   "price": 150,
+   "aisle": "Power",
+   "works": "yes",
+   "card": "Five of them make about 0.65 kWh a day in a Portland December, about 2 kWh in summer. Panels shrug off a pulse."
   },
   "led_lantern": {
    "name": "LED lantern",
@@ -60,7 +84,11 @@
    "tags": [
     "device",
     "light"
-   ]
+   ],
+   "price": 25,
+   "aisle": "Power",
+   "works": "catch",
+   "card": "Bright and cheap to run, but it has a circuit: seal a spare."
   },
   "oil_lantern": {
    "name": "Oil lantern",
@@ -68,7 +96,11 @@
    "tier": "mechanical",
    "tags": [
     "light"
-   ]
+   ],
+   "price": 30,
+   "aisle": "Warmth and cooking",
+   "works": "yes",
+   "card": "Light with no circuit in it. Fuel and a fire risk."
   },
   "bicycle": {
    "name": "Bicycle",
@@ -76,7 +108,11 @@
    "tier": "mechanical",
    "tags": [
     "travel"
-   ]
+   ],
+   "price": 350,
+   "aisle": "Vehicle and tools",
+   "works": "yes",
+   "card": "Forty miles a day with nothing to burn and nothing to fry."
   },
   "hand_tools": {
    "name": "Hand tools",
@@ -84,32 +120,50 @@
    "tier": "mechanical",
    "tags": [
     "tools"
-   ]
+   ],
+   "price": 120,
+   "aisle": "Vehicle and tools",
+   "works": "yes",
+   "card": "Nothing in them to kill."
   },
   "camp_stove": {
-   "name": "Camp stove",
+   "name": "Dual-fuel camp stove",
    "weight": 5,
    "tier": "mechanical",
    "tags": [
     "heat"
-   ]
+   ],
+   "price": 90,
+   "aisle": "Warmth and cooking",
+   "works": "catch",
+   "card": "Cooks on propane or white gas. Outdoors or in an open garage only: carbon monoxide."
   },
   "water_filter": {
-   "name": "Gravity water filter",
+   "name": "Gravity filter (2-micron elements)",
    "weight": 6,
    "tier": "mechanical",
    "tags": [
     "water"
-   ]
+   ],
+   "price": 180,
+   "aisle": "Water",
+   "bedrock": "water",
+   "works": "catch",
+   "flag": "filter",
+   "card": "A filter, not a purifier. It stops parasites, not every bacterium and no virus. Boil the water or add bleach after it."
   },
   "rifle": {
-   "name": "Rifle",
+   "name": "Scoped hunting rifle",
    "weight": 8,
    "tier": "mechanical",
    "tags": [
     "weapon"
    ],
-   "weapon": "rifle"
+   "weapon": "rifle",
+   "price": 650,
+   "aisle": "Defense",
+   "works": "catch",
+   "card": "Reaches farther than anything else you can buy. After a background check. Every shot is heard for a mile."
   },
   "pistol": {
    "name": "Pistol",
@@ -118,24 +172,37 @@
    "tags": [
     "weapon"
    ],
-   "weapon": "pistol"
+   "weapon": "pistol",
+   "price": 550,
+   "aisle": "Defense",
+   "works": "catch",
+   "card": "After a background check. A weapon on show reads as a combatant."
   },
   "body_armor": {
-   "name": "Plate carrier",
+   "name": "Rifle-rated plates and carrier",
    "weight": 18,
    "tier": "mechanical",
    "tags": [
     "armor"
-   ]
+   ],
+   "price": 650,
+   "aisle": "Defense",
+   "works": "catch",
+   "card": "Turns the first hard hit from a gun in each fight into an ordinary one. About 8 lb a plate, and worn it marks you: Profile +3 and seized at checkpoints."
   },
   "food_bucket": {
-   "name": "Food bucket (6 food-days)",
-   "weight": 30,
+   "name": "Freeze-dried bucket (3 food-days)",
+   "weight": 25,
    "tier": "consumable",
    "tags": [
     "food"
    ],
-   "food_days": 6
+   "food_days": 3,
+   "price": 120,
+   "aisle": "Food",
+   "bedrock": "pantry",
+   "works": "yes",
+   "card": "Light, no cooking past hot water, keeps 20 years or more. Expensive per calorie: one bucket feeds the household about three days."
   },
   "water_jugs": {
    "name": "Water jugs (2 water-days)",
@@ -144,16 +211,26 @@
    "tags": [
     "water"
    ],
-   "water_days": 2
+   "water_days": 2,
+   "price": 30,
+   "aisle": "Water",
+   "bedrock": "water",
+   "works": "yes",
+   "card": "Stored water is the surest kind. Heavy: 85 lb for two water-days."
   },
   "med_bag": {
-   "name": "Medic bag",
+   "name": "Paramedic bag",
    "weight": 12,
    "tier": "consumable",
    "tags": [
     "medical"
    ],
-   "kits": 1
+   "kits": 1,
+   "price": 250,
+   "aisle": "Medical",
+   "bedrock": "medicine",
+   "works": "yes",
+   "card": "Trauma dressings, splints and airway gear: one kit. Only as good as the hands using it."
   },
   "fuel_can": {
    "name": "Fuel can (5 gal, stabilized)",
@@ -162,7 +239,11 @@
    "tags": [
     "fuel"
    ],
-   "fuel": 5
+   "fuel": 5,
+   "price": 45,
+   "aisle": "Vehicle and tools",
+   "works": "yes",
+   "card": "Stabilized gas. Untreated gas goes stale within months."
   },
   "paper_maps": {
    "name": "Paper maps",
@@ -170,16 +251,353 @@
    "tier": "mechanical",
    "tags": [
     "plan"
-   ]
+   ],
+   "price": 15,
+   "aisle": "Vehicle and tools",
+   "works": "yes",
+   "card": "Always works."
   },
   "spare_parts": {
-   "name": "Spare vehicle parts",
+   "name": "Spare parts for common failures",
    "weight": 20,
    "tier": "consumable",
    "tags": [
     "parts"
    ],
-   "components": 3
+   "components": 3,
+   "price": 150,
+   "aisle": "Vehicle and tools",
+   "works": "yes",
+   "card": "Belts, hoses, a fuel pump relay, fuses. Fixes the ordinary breakdowns, not a cooked engine computer."
+  },
+  "staples_bucket": {
+   "name": "Sealed bucket of beans, rice and lentils (5 food-days)",
+   "weight": 35,
+   "tier": "consumable",
+   "tags": [
+    "food"
+   ],
+   "staples_days": 5,
+   "price": 55,
+   "aisle": "Food",
+   "bedrock": "pantry",
+   "works": "catch",
+   "card": "Cheap calories that keep for decades in a sealed liner with oxygen absorbers. They need water and fuel: no stove and fuel, no meal."
+  },
+  "tuna_case": {
+   "name": "Case of 20 large tuna cans (1 food-day)",
+   "weight": 17,
+   "tier": "consumable",
+   "tags": [
+    "food"
+   ],
+   "food_days": 1,
+   "price": 40,
+   "aisle": "Food",
+   "bedrock": "pantry",
+   "works": "catch",
+   "card": "Protein, not calories: twenty cans feed the household about one day. Eat it cold, no fuel needed."
+  },
+  "multivitamins": {
+   "name": "Multivitamins (a year)",
+   "weight": 1,
+   "tier": "mechanical",
+   "tags": [
+    "medical"
+   ],
+   "price": 20,
+   "aisle": "Food",
+   "works": "catch",
+   "card": "Matters over months on a narrow diet, not in the first weeks."
+  },
+  "spices": {
+   "name": "Spices and salt",
+   "weight": 3,
+   "tier": "mechanical",
+   "tags": [
+    "food"
+   ],
+   "price": 25,
+   "aisle": "Food",
+   "works": "yes",
+   "card": "The same rice for a month goes down easier. Salt also cures meat."
+  },
+  "bleach": {
+   "name": "Unscented bleach and a dropper",
+   "weight": 8,
+   "tier": "consumable",
+   "tags": [
+    "water"
+   ],
+   "price": 8,
+   "aisle": "Water",
+   "works": "yes",
+   "flag": "bleach",
+   "card": "About 8 drops a gallon of plain 6% bleach, then wait 30 minutes. Makes filtered water safe without fuel. Loses strength in a year."
+  },
+  "uv_wand": {
+   "name": "Aquarium UV wand",
+   "weight": 1,
+   "tier": "handheld",
+   "tags": [
+    "water",
+    "device"
+   ],
+   "price": 35,
+   "aisle": "Water",
+   "works": "no",
+   "card": "Has no rated dose for drinking water, so it proves nothing. Rated UV pens work only on small amounts of clear water."
+  },
+  "propane_tank": {
+   "name": "20 lb propane cylinder, full",
+   "weight": 37,
+   "tier": "consumable",
+   "tags": [
+    "heat"
+   ],
+   "propane_days": 40,
+   "price": 60,
+   "aisle": "Warmth and cooking",
+   "works": "yes",
+   "card": "About 430,000 BTU: some 40 days of cooking, near 120 with a thermal cooker. Cooking only, never indoor heat."
+  },
+  "thermal_cooker": {
+   "name": "Thermal cooker",
+   "weight": 8,
+   "tier": "mechanical",
+   "tags": [
+    "heat"
+   ],
+   "price": 110,
+   "aisle": "Warmth and cooking",
+   "works": "yes",
+   "card": "Bring the pot to a boil, then it finishes in the insulated jacket. Triples what a cylinder of fuel cooks (hypothesis)."
+  },
+  "wool": {
+   "name": "Wool blankets and clothes",
+   "weight": 15,
+   "tier": "mechanical",
+   "tags": [
+    "heat"
+   ],
+   "price": 150,
+   "aisle": "Warmth and cooking",
+   "works": "yes",
+   "card": "Keeps most of its warmth damp. Halves the Strain of a cold night. It does not replace a heated room."
+  },
+  "induction_plate": {
+   "name": "1,800 W induction hot plate",
+   "weight": 6,
+   "tier": "plugged",
+   "tags": [
+    "heat",
+    "device"
+   ],
+   "price": 70,
+   "aisle": "Warmth and cooking",
+   "works": "no",
+   "card": "Off the grid it empties a 2 kWh battery in about an hour. December sun refills a third of that a day."
+  },
+  "nimh_cells": {
+   "name": "24 rechargeable AA cells and a charger",
+   "weight": 2,
+   "tier": "mechanical",
+   "tags": [
+    "power",
+    "radio"
+   ],
+   "price": 70,
+   "aisle": "Power",
+   "works": "yes",
+   "card": "Keeps handhelds and lights running for weeks once the panels or station charge them."
+  },
+  "antiseptic_wipes": {
+   "name": "Antiseptic skin wipes",
+   "weight": 1,
+   "tier": "mechanical",
+   "tags": [
+    "medical"
+   ],
+   "price": 15,
+   "aisle": "Medical",
+   "works": "yes",
+   "card": "Clean skin before a wound is closed or a needle goes in."
+  },
+  "alcohol_97": {
+   "name": "97% alcohol, a gallon",
+   "weight": 8,
+   "tier": "mechanical",
+   "tags": [
+    "medical"
+   ],
+   "price": 20,
+   "aisle": "Medical",
+   "works": "catch",
+   "card": "Cut it to 70% at the bench first: pure alcohol kills germs less well than alcohol in water."
+  },
+  "prussian_blue": {
+   "name": "Prussian blue capsules",
+   "weight": 0.5,
+   "tier": "mechanical",
+   "tags": [
+    "medical"
+   ],
+   "price": 90,
+   "aisle": "Medical",
+   "works": "catch",
+   "card": "Clears swallowed radioactive cesium and thallium. Prescription only in the US. Useless unless there is fallout."
+  },
+  "potassium_iodide": {
+   "name": "Potassium iodide tablets",
+   "weight": 0.2,
+   "tier": "mechanical",
+   "tags": [
+    "medical"
+   ],
+   "price": 15,
+   "aisle": "Medical",
+   "works": "catch",
+   "card": "Protects the thyroid from radioactive iodine for a day. Nothing else, and only if there is fallout."
+  },
+  "rad_counter": {
+   "name": "Radiation counter",
+   "weight": 1,
+   "tier": "handheld",
+   "tags": [
+    "device"
+   ],
+   "price": 150,
+   "aisle": "Radio and electronics",
+   "works": "catch",
+   "card": "Reads dose before a trip. Worth a lot if something is radioactive, nothing if not. Seal it."
+  },
+  "emf_meter": {
+   "name": "EMF meter",
+   "weight": 0.5,
+   "tier": "handheld",
+   "tags": [
+    "device"
+   ],
+   "price": 40,
+   "aisle": "Radio and electronics",
+   "works": "no",
+   "card": "Reads fields near wiring and Wi-Fi. It cannot warn of or measure a pulse."
+  },
+  "tablet": {
+   "name": "Tablet with offline maps and manuals",
+   "weight": 1.5,
+   "tier": "handheld",
+   "tags": [
+    "device"
+   ],
+   "price": 300,
+   "aisle": "Radio and electronics",
+   "works": "catch",
+   "card": "A library in a pocket while it has charge and its circuits live. Seal it."
+  },
+  "ammo_box": {
+   "name": "Box of 50 rounds",
+   "weight": 2,
+   "tier": "consumable",
+   "tags": [
+    "weapon"
+   ],
+   "rounds": 50,
+   "price": 35,
+   "aisle": "Defense",
+   "works": "yes",
+   "card": "Practice ammunition makes the gun useful. Every shot fired is heard."
+  },
+  "revolver": {
+   "name": ".357 revolver",
+   "weight": 2.5,
+   "tier": "mechanical",
+   "tags": [
+    "weapon"
+   ],
+   "weapon": "revolver",
+   "price": 750,
+   "aisle": "Defense",
+   "works": "catch",
+   "card": "Simple and sure, six shots, slow to reload. After a background check."
+  },
+  "pistol22": {
+   "name": ".22 pistol",
+   "weight": 2,
+   "tier": "mechanical",
+   "tags": [
+    "weapon"
+   ],
+   "weapon": "pistol22",
+   "price": 350,
+   "aisle": "Defense",
+   "works": "catch",
+   "card": "Quiet and cheap to feed; small game, practice, a last resort. After a background check."
+  },
+  "carbine": {
+   "name": "Short 5.56 carbine with a folding brace",
+   "weight": 6.6,
+   "tier": "mechanical",
+   "tags": [
+    "weapon"
+   ],
+   "weapon": "carbine",
+   "price": 1100,
+   "aisle": "Defense",
+   "works": "catch",
+   "card": "A rifle that fits a vehicle. Loud, and it reads as a combatant. After a background check."
+  },
+  "shotgun": {
+   "name": "Pump shotgun",
+   "weight": 7,
+   "tier": "mechanical",
+   "tags": [
+    "weapon"
+   ],
+   "weapon": "shotgun",
+   "price": 400,
+   "aisle": "Defense",
+   "works": "catch",
+   "card": "Hard to miss up close, useless far off. After a background check."
+  },
+  "crossbow": {
+   "name": "Crossbow",
+   "weight": 7,
+   "tier": "mechanical",
+   "tags": [
+    "weapon"
+   ],
+   "weapon": "crossbow",
+   "price": 450,
+   "aisle": "Defense",
+   "works": "catch",
+   "card": "Silent, slow to reload, no rounds needed."
+  },
+  "bow": {
+   "name": "Compound bow",
+   "weight": 4.5,
+   "tier": "mechanical",
+   "tags": [
+    "weapon"
+   ],
+   "weapon": "bow",
+   "price": 500,
+   "aisle": "Defense",
+   "works": "catch",
+   "card": "Silent and reusable arrows, but it takes practice."
+  },
+  "bat": {
+   "name": "Aluminum bat",
+   "weight": 2,
+   "tier": "mechanical",
+   "tags": [
+    "weapon"
+   ],
+   "weapon": "bat",
+   "price": 60,
+   "aisle": "Defense",
+   "works": "yes",
+   "card": "Nobody looks twice at a bat in a car."
   }
  },
  "dead_chance": {
@@ -266,5 +684,14 @@
    "note": "A spare engine computer, ignition module and crank sensor in a sealed metal box (Seal the Spares) let a Mechanics 35 day restore a dead fuel-injected vehicle 70% of the time."
   },
   "worn_fuse_days": 20
+ },
+ "_sources": {
+  "water_filter": "CDC backcountry water treatment: 1 micron absolute stops parasites, 0.3 micron bacteria, no portable filter stops viruses; a 1-minute boil kills all. https://www.cdc.gov/drinking-water/prevention/water-treatment-hiking-camping-traveling.html",
+  "bleach": "EPA emergency disinfection: about 8 drops of 6% unscented bleach per gallon, wait 30 minutes. https://www.epa.gov/ground-water-and-drinking-water/emergency-disinfection-drinking-water",
+  "uv_wand": "CDC: UV works on small amounts of clear water with a rated dose.",
+  "alcohol_97": "CDC disinfection guideline: alcohol works best at 60 to 90% in water. https://www.cdc.gov/infection-control/hcp/disinfection-sterilization/chemical-disinfectants.html",
+  "prussian_blue": "FDA label (Radiogardase, Rx only): cesium-137 and thallium. https://www.accessdata.fda.gov/drugsatfda_docs/label/2003/21626_radiogardase_lbl.pdf",
+  "propane_tank": "EIA: about 91,500 BTU a gallon; a 20 lb cylinder holds about 4.7 gallons.",
+  "solar_panel": "Portland December about 1.42 peak sun hours (PVWatts); 625 W x 1.42 x 0.75 = 0.65 kWh a day."
  }
 }
