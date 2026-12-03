@@ -129,15 +129,15 @@
   "idle": {
    "ch": 236,
    "cols": 6,
-   "cw": 116,
+   "cw": 108,
    "file": "",
    "first": 0,
-   "fx": 57,
+   "fx": 53,
    "fy": 215,
    "n": 6,
    "shadow": {
     "ch": 56,
-    "cw": 68,
+    "cw": 66,
     "fx": 28,
     "fy": 28
    }
@@ -172,19 +172,19 @@
   ],
   "rows": 8,
   "strike": {
-   "ch": 352,
+   "ch": 344,
    "cols": 6,
-   "cw": 388,
+   "cw": 392,
    "file": "_strike",
    "first": 0,
-   "fx": 193,
-   "fy": 319,
+   "fx": 195,
+   "fy": 312,
    "hit": 3,
    "n": 6,
    "shadow": {
     "ch": 56,
-    "cw": 98,
-    "fx": 50,
+    "cw": 92,
+    "fx": 43,
     "fy": 28
    }
   },
@@ -263,12 +263,12 @@
    },
    "rifle": {
     "carry": {
-     "ch": 252,
+     "ch": 248,
      "cols": 12,
      "cw": 168,
      "file": "_rifle",
-     "fx": 82,
-     "fy": 222,
+     "fx": 84,
+     "fy": 216,
      "layers": [
       "_body",
       "_outfit",
@@ -285,11 +285,11 @@
      "aim": 2,
      "ch": 268,
      "cols": 6,
-     "cw": 260,
+     "cw": 256,
      "file": "_strike_rifle",
      "first": 0,
-     "fx": 130,
-     "fy": 238,
+     "fx": 128,
+     "fy": 236,
      "hit": 3,
      "n": 6,
      "shadow": {
@@ -313,19 +313,19 @@
      ]
     },
     "strike": {
-     "ch": 312,
+     "ch": 308,
      "cols": 6,
-     "cw": 348,
+     "cw": 360,
      "file": "_strike_tool",
      "first": 0,
-     "fx": 174,
-     "fy": 276,
+     "fx": 179,
+     "fy": 266,
      "hit": 3,
      "n": 6,
      "shadow": {
       "ch": 56,
-      "cw": 92,
-      "fx": 45,
+      "cw": 90,
+      "fx": 44,
       "fy": 28
      }
     }
@@ -408,10 +408,10 @@
     "carry": {
      "ch": 268,
      "cols": 12,
-     "cw": 168,
+     "cw": 172,
      "file": "_rifle",
-     "fx": 84,
-     "fy": 233,
+     "fx": 85,
+     "fy": 231,
      "layers": [
       "_body",
       "_outfit",
@@ -431,8 +431,8 @@
      "cw": 260,
      "file": "_strike_rifle",
      "first": 0,
-     "fx": 129,
-     "fy": 257,
+     "fx": 130,
+     "fy": 256,
      "hit": 3,
      "n": 6,
      "shadow": {
@@ -456,19 +456,19 @@
      ]
     },
     "strike": {
-     "ch": 328,
+     "ch": 332,
      "cols": 6,
-     "cw": 352,
+     "cw": 372,
      "file": "_strike_tool",
      "first": 0,
-     "fx": 175,
-     "fy": 292,
+     "fx": 186,
+     "fy": 286,
      "hit": 3,
      "n": 6,
      "shadow": {
       "ch": 56,
-      "cw": 94,
-      "fx": 45,
+      "cw": 96,
+      "fx": 48,
       "fy": 28
      }
     }
@@ -549,12 +549,12 @@
    },
    "rifle": {
     "carry": {
-     "ch": 260,
+     "ch": 252,
      "cols": 12,
-     "cw": 160,
+     "cw": 168,
      "file": "_rifle",
-     "fx": 80,
-     "fy": 226,
+     "fx": 84,
+     "fy": 221,
      "layers": [
       "_body",
       "_outfit",
@@ -571,16 +571,16 @@
      "aim": 2,
      "ch": 276,
      "cols": 6,
-     "cw": 264,
+     "cw": 260,
      "file": "_strike_rifle",
      "first": 0,
-     "fx": 131,
+     "fx": 129,
      "fy": 244,
      "hit": 3,
      "n": 6,
      "shadow": {
       "ch": 56,
-      "cw": 80,
+      "cw": 82,
       "fx": 38,
       "fy": 28
      }
@@ -601,11 +601,11 @@
     "strike": {
      "ch": 320,
      "cols": 6,
-     "cw": 352,
+     "cw": 364,
      "file": "_strike_tool",
      "first": 0,
-     "fx": 176,
-     "fy": 282,
+     "fx": 182,
+     "fy": 274,
      "hit": 3,
      "n": 6,
      "shadow": {
@@ -728,11 +728,11 @@
   "strike": {
    "ch": 228,
    "cols": 6,
-   "cw": 232,
+   "cw": 240,
    "file": "_strike",
    "first": 0,
-   "fx": 115,
-   "fy": 191,
+   "fx": 119,
+   "fy": 192,
    "hit": 3,
    "n": 6,
    "shadow": {
@@ -875,15 +875,15 @@
   "idle": {
    "ch": 216,
    "cols": 6,
-   "cw": 116,
+   "cw": 112,
    "file": "",
    "first": 0,
-   "fx": 57,
+   "fx": 56,
    "fy": 194,
    "n": 6,
    "shadow": {
-    "ch": 58,
-    "cw": 74,
+    "ch": 56,
+    "cw": 70,
     "fx": 29,
     "fy": 28
    }
@@ -895,19 +895,19 @@
   ],
   "rows": 8,
   "strike": {
-   "ch": 232,
+   "ch": 240,
    "cols": 6,
    "cw": 220,
    "file": "_strike",
    "first": 0,
-   "fx": 109,
-   "fy": 197,
+   "fx": 110,
+   "fy": 204,
    "hit": 3,
    "n": 6,
    "shadow": {
     "ch": 56,
-    "cw": 88,
-    "fx": 41,
+    "cw": 86,
+    "fx": 40,
     "fy": 28
    }
   },
@@ -1133,19 +1133,19 @@
   ],
   "rows": 8,
   "strike": {
-   "ch": 232,
+   "ch": 240,
    "cols": 6,
-   "cw": 232,
+   "cw": 240,
    "file": "_strike",
    "first": 0,
-   "fx": 115,
-   "fy": 199,
+   "fx": 119,
+   "fy": 203,
    "hit": 3,
    "n": 6,
    "shadow": {
     "ch": 56,
     "cw": 90,
-    "fx": 40,
+    "fx": 44,
     "fy": 28
    }
   },
@@ -1212,18 +1212,18 @@
   ],
   "rows": 8,
   "strike": {
-   "ch": 316,
+   "ch": 308,
    "cols": 6,
-   "cw": 352,
+   "cw": 368,
    "file": "_strike",
    "first": 0,
-   "fx": 176,
-   "fy": 281,
+   "fx": 183,
+   "fy": 269,
    "hit": 3,
    "n": 6,
    "shadow": {
     "ch": 56,
-    "cw": 100,
+    "cw": 102,
     "fx": 50,
     "fy": 28
    }
