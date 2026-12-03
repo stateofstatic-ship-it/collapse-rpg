@@ -238,12 +238,11 @@ func warm() -> void:
 
 
 ## Play the attack once (wind up, step in, the blow, recover, back to the stance) and
-## return how many seconds from now the blow lands. A look with no strike plays its
-## gesture, if it has one, and returns -1.
+## return how many seconds from now the blow lands. A look with no strike (the hero and
+## the family, so far) stays as it is and returns -1: a neighbourly gesture is not a blow.
 func strike(speed: float = 1.0) -> float:
 	var n := _count("strike")
 	if n < 1 or walking:
-		gesture(0.22, 2.2)
 		return -1.0
 	var hit := clampi(int(info["strike"].get("hit", n - 1)), 0, n - 1)
 	var lands := 0.0

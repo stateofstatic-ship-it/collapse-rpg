@@ -3410,6 +3410,9 @@ def _whole(path):
 
 def render_look(name):
     scene, ground = setup()
+    # the albedo and normal passes of these frames are clean, so the denoiser can take them as
+    # they are: that saves a quarter of every frame and changes it by under one grey level
+    scene.cycles.denoising_prefilter = "FAST"
     nmat = normal_mat()
     h, poses = CAST[name]["build"]()
     h.build()
@@ -3699,6 +3702,8 @@ def portraits(names, size=(512, 600), out=None, final=False):
             h.L[ix[b]] = I3
         h.look(yaw=float(os.environ.get("PORTRAIT_YAW", "0")), pitch=-3)
         h.root_shift[:] = 0
+        if not os.environ.get("PEOPLE_NOCLEAR"):
+            clear_hands(h)      # the same hands as the sprite: nothing left in the chest
         h.apply()
         ground.hide_render = True
         ROOT_OBJ.rotation_euler = (0, 0, -math.pi / 2)     # the character now faces world -Y
