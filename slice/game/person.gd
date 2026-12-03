@@ -193,12 +193,30 @@ func arm(weapon: String) -> void:
 	var a: Dictionary = info.get("arms", {}).get(weapon, {})
 	if a == _arm:
 		return
+	var before := _sheets_in_use()
 	_arm = a
 	var was := _anim
 	_anim = ""
 	_queue.clear()
 	_use("idle" if was == "strike" or was == "" else was)
 	_show(_col if was != "strike" else 0)
+	# The sheets only the weapon put down drew from are let go: someone who tries every weapon
+	# on the rack would otherwise leave all of their sheets in memory.
+	var now := _sheets_in_use()
+	for k in before:
+		if not now.has(k):
+			Gfx.forget(k)
+
+
+## The sheets this person draws from with what is in hand now, as Gfx.canvas_tex names them.
+func _sheets_in_use() -> Dictionary:
+	var out := {}
+	for anim in ["idle", "walk", "strike"]:
+		if _a(anim).is_empty():
+			continue
+		for suffix in info.get("layers", []):
+			out["people/%s%s%s" % [look, suffix, _sheet(anim, suffix)["file"]]] = true
+	return out
 
 
 ## The sheet a layer is drawn from in this animation: the carried weapon's, for the layers it
