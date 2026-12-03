@@ -4,11 +4,16 @@ extends Node2D
 ## assets/people. people.json says, per look, which layers it has (the family
 ## is body + outfit + item so skin can be tinted) and where its animations
 ## live: "idle" is the standing pose followed by a gesture (pose A to pose B),
-## "walk" is one walk cycle. Rows are the 8 facings: 0 = screen right, then
-## clockwise, so 2 looks at the viewer. Sheets are drawn at half size. The ground
-## shadow is its own sheet (already half size), drawn first.
+## "walk" is one walk cycle, and a fighter has "strike" in place of a gesture: the
+## frames of one attack, played once, with "hit" the frame the blow lands on.
+## Rows are the 8 facings: 0 = screen right, then clockwise, so 2 looks at the
+## viewer. Sheets are drawn at half size. The ground shadow is its own sheet
+## (already half size), drawn first.
 
 const FPS := 11.0
+const STRIKE_FRAME := 0.075  ## seconds a strike frame shows; the wind-up and the blow are held longer
+const STRIKE_WINDUP := 1.7
+const STRIKE_HOLD := 2.4
 const FALLBACK := "driver"
 const DEFAULT_TONE := [Color(0.3, 0.18, 0.11), Color(0.82, 0.62, 0.46)]
 
@@ -25,10 +30,8 @@ var _shadow: Sprite2D
 var _anim := ""
 var _col := 0
 var _wait := 0.0             # seconds until the next idle gesture
-var _queue: Array = []       # columns still to show; -1 = hold
-var _hold := 1.0
+var _queue: Array = []       # frames still to show, each [animation, column, seconds]
 var _step := 0.0
-var _speed := 1.0
 var _walk_t := 0.0
 
 
@@ -204,20 +207,69 @@ func set_walking(on: bool) -> void:
 		_show(0)
 
 
-## Play the gesture once: pose A to pose B, hold, and back. A fighter's pose B is the strike.
+## Play the gesture once: pose A to pose B, hold, and back.
 func gesture(hold: float = 1.0, speed: float = 1.0) -> void:
 	var n := _count("idle")
 	if n < 2 or walking:
 		return
+	var dt := 1.0 / (FPS * speed)
 	_queue.clear()
 	for i in range(1, n):
-		_queue.append(i)
-	_queue.append(-1)
+		_queue.append(["idle", i, dt + (hold if i == n - 1 else 0.0)])
 	for i in range(n - 2, -1, -1):
-		_queue.append(i)
-	_hold = hold
-	_speed = speed
+		_queue.append(["idle", i, dt])
 	_step = 0.0
+
+
+func has_strike() -> bool:
+	return _count("strike") > 0
+
+
+## Load the walk and strike sheets now, so the first step or blow of a fight does not wait on the disk.
+func warm() -> void:
+	for anim in ["walk", "strike"]:
+		if not info.has(anim):
+			continue
+		var a: Dictionary = info[anim]
+		for suffix in info.get("layers", []):
+			Gfx.canvas_tex("people/%s%s%s" % [look, suffix, a["file"]])
+		if not a.get("shadow", {}).is_empty():
+			load("res://assets/people/%s%s_shadow.png" % [look, a["file"]])
+
+
+## Play the attack once (wind up, step in, the blow, recover, back to the stance) and
+## return how many seconds from now the blow lands. A look with no strike plays its
+## gesture, if it has one, and returns -1.
+func strike(speed: float = 1.0) -> float:
+	var n := _count("strike")
+	if n < 1 or walking:
+		gesture(0.22, 2.2)
+		return -1.0
+	var hit := clampi(int(info["strike"].get("hit", n - 1)), 0, n - 1)
+	var lands := 0.0
+	var t := 0.0
+	_queue.clear()
+	for i in n:
+		var dt := STRIKE_FRAME / speed
+		if i == 0:
+			dt *= STRIKE_WINDUP
+		elif i == hit:
+			lands = t
+			dt *= STRIKE_HOLD
+		_queue.append(["strike", i, dt])
+		t += dt
+	_queue.append(["idle", 0, 0.0])
+	_step = 0.0
+	return lands
+
+
+## Hold one frame of the strike (for screenshots and the art test): -1 is the blow.
+func hold_strike(frame: int = -1) -> void:
+	if not has_strike():
+		return
+	_queue.clear()
+	_use("strike")
+	_show(int(info["strike"].get("hit", 0)) if frame < 0 else frame)
 
 
 func _process(delta: float) -> void:
@@ -230,7 +282,7 @@ func _process(delta: float) -> void:
 			_show(int(_walk_t))
 		return
 	if _queue.is_empty():
-		if fidgets:
+		if fidgets and _anim == "idle":
 			_wait -= delta
 			if _wait <= 0.0:
 				_wait = randf_range(5.0, 11.0)
@@ -239,9 +291,7 @@ func _process(delta: float) -> void:
 	_step -= delta
 	if _step > 0.0:
 		return
-	var c: int = _queue.pop_front()
-	if c < 0:
-		_step = _hold
-	else:
-		_show(c)
-		_step = 1.0 / (FPS * _speed)
+	var q: Array = _queue.pop_front()
+	_use(q[0])
+	_show(q[1])
+	_step = maxf(_step, -0.05) + float(q[2])

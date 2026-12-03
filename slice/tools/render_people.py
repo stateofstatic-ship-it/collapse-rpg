@@ -15,19 +15,32 @@ procedural), the extras (vests, beards, caps, glasses, things in hands), the
 cast, and the sheet renderer.
 
 Sheets (assets/people/<look>.png; layered looks are <look>_body / _outfit /
-_item; a look that walks and is not the hero has its walk in <look>_walk.png):
+_item; a look that walks and is not the hero has its walk in <look>_walk.png,
+and someone you fight has their attack in <look>_strike.png):
   row f   = facing, screen angle f * 45 degrees clockwise from screen right
             (0 right, 2 toward the viewer, 4 left, 6 away);
-  columns = poses. Everyone but the hero: their own standing pose, then five
-            more frames to a second pose (a gesture for a neighbour, the strike
-            for someone you fight), played out and back by the game. The hero:
-            standing, then one 11-frame walk cycle. People who move in a fight
-            get the same walk with their hands kept as in the standing pose.
-Cells are trimmed to the look's own bounding box. Each sheet has a normal map
-(<name>_n.png) and the ground shadow as its own sheet (<look>_shadow.png), both
-at half size. assets/people/people.json lists, per look, the layers and for
-each animation the file, columns, cell size and foot point; game/person.gd
-reads it.
+  columns = poses. A neighbour or one of the family: their own standing pose,
+            then five more frames to a second pose (a gesture), played out and
+            back by the game. Someone you fight: their stance alone, and a
+            strike sheet of six frames posed one by one (wind up, step in, the
+            arm coming round, the blow, the carry through, the recovery),
+            played once; people.json says which frame the blow lands on. The
+            hero: standing, then one 11-frame walk cycle. People who move in a
+            fight get the same walk with their hands kept as in their stance.
+Cells are trimmed to the look's own bounding box (a strike has its own, wider
+one). Each sheet has a normal map (<name>_n.png) and the ground shadow as its
+own sheet (<name>_shadow.png), both at half size. assets/people/people.json
+lists, per look, the layers and for each animation the file, columns, cell
+size and foot point; game/person.gd reads it.
+
+Hands. Whatever someone holds is built in the frame of their closed fist
+(held_axes) and the fingers are wrapped to its radius (fist, wrap), so it sits
+in the grip, not on the wrist; a second hand goes on with fist_on. Before a
+frame is rendered clear_hands (class Clear) takes any hand, forearm or held
+thing that has ended up inside the body, the clothes or a prop back out along
+the surface. "check" runs that over every frame and reports what moved and
+anything left in; "hands" renders close-ups of each hand from three sides,
+which is where a badly held thing shows (a sprite hides it).
 
 Layered looks (the hero and the family) keep skin on its own sheet as grey
 light that Gfx.skin_material maps onto the chosen skin ramp:
@@ -45,6 +58,8 @@ Run: python3 -I tools/render_people.py [samples] [look ...]
      python3 -I tools/render_people.py lineup [look ...]     big preview strip
      python3 -I tools/render_people.py portraits [look ...]  close-ups to review
      python3 -I tools/render_people.py info [look ...]       heights and frame fit
+     python3 -I tools/render_people.py check [look ...]      hands and props left inside bodies
+     python3 -I tools/render_people.py hands [look ...]      close-ups of the hands (LINEUP_POSE=a,b,c4)
 Frames are cached in tools/.people_cache/ (not committed); a run with named
 looks re-renders only those and re-packs every sheet that has a full cache.
 PEOPLE_THREADS=1 and PEOPLE_RESUME=1 let several runs share the machine and
@@ -62,6 +77,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
 from PIL import Image, ImageFilter  # noqa: E402
 
@@ -75,14 +91,16 @@ os.makedirs(CACHE, exist_ok=True)
 OUT_DIR = os.path.join(ROOT, "assets", "people")
 MODE = "sheets"
 _args = sys.argv[1:]
-if _args and _args[0] in ("lineup", "portraits", "faces", "pack", "info"):
+if _args and _args[0] in ("lineup", "portraits", "faces", "pack", "info", "hands", "check"):
     MODE = _args.pop(0)
 SAMPLES = int(_args.pop(0)) if _args and _args[0].isdigit() else 48
 ONLY = _args
 M = 0.73                    # tile units per metre
 SS = 2                      # supersample: sheet pixels per screen pixel
-CELL_W, CELL_H = 320, 352   # render frame at 2x: room for a lunge or a raised arm; sheets are trimmed tighter
-FOOT_X, FOOT_Y = 160, 296
+CELL_W, CELL_H = 400, 384   # render frame at 2x: room for a lunge or a bar swung overhead; sheets are trimmed tighter
+FOOT_X, FOOT_Y = 200, 328
+GROUND_R = 1.3              # metres of ground round the feet that catch the shadow in a strike (a lunge reaches past 1 m)
+GROUND_STAND = 0.75         # and in every other pose: ground costs far more to render than figure, so no more than is needed
 ROWS = 8
 WALK = 11
 FIDGET = (0.0, 0.12, 0.35, 0.65, 0.88, 1.0)   # pose A to pose B, eased, one sheet column each
@@ -856,6 +874,7 @@ def person(name, macro, details=None, expr=None, scale=1.0):
     h.root.scale = (scale, scale, scale)
     h.bone_scale[mb.rig().index["head"]] = HEAD
     h.lm = landmarks(h)
+    h.held = {}            # side -> radius of what the fist is closed round (see held_axes)
     return h
 
 
@@ -1361,6 +1380,27 @@ def grip(h, side):
     return V(c + nrm * 0.022 + along * 0.012), V(across), V(along), V(nrm)
 
 
+def fist_centre(h, side, r):
+    """Rest-pose centre of something of radius r held in the closed fist (it runs along `out`)."""
+    c, along, across, nrm = h.hand_axes(side)
+    ix = mb.rig().index
+    L = float(np.linalg.norm(h.h0[ix["finger3-1." + side]] - h.h0[ix["wrist." + side]]))
+    return V(c + nrm * (r + 0.013) + along * (L / 2 - 0.022) - across * 0.006)
+
+
+def wrap(h, side, r, thumb=None, ease=1.0):
+    """Close the fingers round something of radius r held in the fist: each joint turns
+    by the arc its finger bone covers on a circle of that radius."""
+    ix = mb.rig().index
+    R = r + 0.008
+    j = [h.h0[ix["finger3-%d.%s" % (k, side)]] for k in (1, 2, 3)]
+    seg = [float(np.linalg.norm(j[1] - j[0])), float(np.linalg.norm(j[2] - j[1])), 0.022]
+    a = [min(lim, math.degrees(sg / R)) * ease for sg, lim in zip(seg, (86.0, 100.0, 70.0))]
+    h.relax(side)
+    h.curl(side, a[0], spread=(1.0, a[1] / a[0], a[2] / a[0]),
+           thumb=(min(55.0, 8.0 + 0.9 / (R * 100.0) * 50.0) if thumb is None else thumb))
+
+
 def hold(h, side, obj, layer="outfit"):
     h.attach(obj, "wrist." + side, layer)
     return obj
@@ -1491,8 +1531,16 @@ def walk_pose(h, phase, arm_swing=1.0):
 
 
 def fist(h, side, amount=55.0, thumb=25.0):
-    h.relax(side)
-    h.curl(side, amount, thumb=thumb)
+    """Close a hand. Round whatever was put in it (held_axes, slab) it closes to fit that."""
+    r = h.held.get(side)
+    if isinstance(r, tuple):                 # a slab: the fingers hook its far edge
+        h.relax(side)
+        h.curl(side, 38.0, spread=(1.0, 1.5, 0.9), thumb=10.0)
+    elif r is not None:
+        wrap(h, side, r)
+    else:
+        h.relax(side)
+        h.curl(side, amount, thumb=thumb)
 
 
 def torso_front(h, part, z, half=0.06):
@@ -1532,7 +1580,7 @@ def backpack(h, top, material, strap, size=(0.13, 0.07, 0.19), layer="item", poc
 
 
 def flashlight(h, side="R", layer="item"):
-    g, out, along, nrm = grip(h, side)
+    g, out, along, nrm, _R = held_axes(h, side, 0.014)
     blk = mat("torch_body", flat, (0.07, 0.07, 0.08), 0.35, 0.6)
     a, bb = frame_for(out, along)
     rings = [(g - out * 0.06, a, bb, 0.014, 0.014), (g + out * 0.045, a, bb, 0.014, 0.014),
@@ -1610,36 +1658,45 @@ def build_ruth():
     zc = h.h0[ix["spine01"]][2]
     yf = torso_front(h, blouse, zc) - 0.016
     h.attach(tube("o2line", [(0, L["chin"][1] + 0.022, L["chin"][2] - 0.05), (0.01, yf, zc + 0.05), (0.03, yf - 0.012, zc - 0.12),
-                             (0.07, yf, zc - 0.3)], 0.0022, clear, seg=6), "spine02")
+                             (0.085, yf + 0.004, zc - 0.26), (0.13, yf + 0.03, zc - 0.33)], 0.0022, clear, seg=6), "spine02")
+
+    # her box of index cards sits on the left palm, the fingers up its far side, one end against her
+    c0, along, across, nrm = h.hand_axes("L")
+    R = Matrix((nrm, along, across)).transposed()
+    wood = mat("cardbox", flat, (0.45, 0.3, 0.17), 0.5)
+    bc = V(c0 + nrm * (0.014 + 0.04) + along * 0.012 - across * 0.02)
+    hold(h, "L", box("cardbox", bc, 0.04, 0.046, 0.066, wood, rot=R, subsurf=0))
+    hold(h, "L", box("cards", bc + V(nrm) * 0.043, 0.006, 0.039, 0.058, mat("card", flat, (0.95, 0.94, 0.88), 0.6), rot=R, subsurf=0))
+    # and one card, by its lower corner, between her right thumb and forefinger
+    c0, along, across, nrm = h.hand_axes("R")
+    R = Matrix((nrm, along, across)).transposed()
+    ix = mb.rig().index
+    tip = h.t0[ix["finger1-3.R"]]
+    cc = V(tip + across * 0.03 + along * 0.012 + nrm * 0.004)
+    hold(h, "R", box("card", cc, 0.0012, 0.062, 0.038, mat("card", flat, (0.95, 0.94, 0.88), 0.6), rot=R, subsurf=0))
 
     def pose_a(h):
         stand(h, "standing02")
         h.lean(pitch=-2)
-        w = h.J("spine04")
-        h.arm_ik("L", (0.13, w[1] - 0.2, w[2] + 0.04), pole=(1.0, 0.4, -0.6))
-        h.arm_ik("R", (-0.05, w[1] - 0.25, w[2] + 0.13), pole=(-1.0, 0.5, -0.5))
         stance(h, narrow=6)
-        h.look(yaw=6, pitch=-2)
-        fist(h, "L", 35.0)
-        fist(h, "R", 40.0)
-
-    def pose_b(h):
-        pose_a(h)
+        h.solve()
         w = h.J("spine04")
-        h.arm_ik("R", (-0.1, w[1] - 0.27, w[2] + 0.3), pole=(-1.0, 0.5, -0.6))
-        h.look(yaw=-12, pitch=8)
-        fist(h, "R", 40.0)
+        h.arm_ik("L", (0.035, w[1] - 0.2, w[2] + 0.04), pole=(1.0, 0.5, -0.5))
+        h.hand_to("L", palm=(0.0, 0.0, 1.0), fingers=(-0.9, -0.45, 0.0))
+        h.arm_ik("R", (-0.17, w[1] - 0.25, w[2] + 0.16), pole=(-1.0, 0.5, -0.5))
+        h.hand_to("R", palm=(0.25, 0.75, 0.6), axis=(0.0, -0.45, 0.9))
+        h.look(yaw=6, pitch=-2)
+        h.relax("L")
+        h.curl("L", 62.0, spread=(1.0, 0.25, 0.15), thumb=6.0)
+        pinch(h, "R")
 
-    pose_a(h)
-    w = h.J("spine04")
-    wood = mat("cardbox", flat, (0.45, 0.3, 0.17), 0.5)
-    bx = box("cardbox", (0.06, w[1] - 0.2, w[2] + 0.1), 0.075, 0.05, 0.05, wood, subsurf=0)
-    h.attach_posed(bx, "lowerarm02.L")
-    cards = box("cards", (0.06, w[1] - 0.2, w[2] + 0.155), 0.065, 0.04, 0.012, mat("card", flat, (0.95, 0.94, 0.88), 0.6), subsurf=0)
-    h.attach_posed(cards, "lowerarm02.L")
-    hp = h.J("wrist.R")
-    card = box("card", (hp[0] + 0.02, hp[1] - 0.05, hp[2] + 0.05), 0.045, 0.002, 0.03, mat("card", flat, (0.95, 0.94, 0.88), 0.6), subsurf=0)
-    h.attach_posed(card, "wrist.R")
+    def pose_b(h):          # the card comes up and she reads it
+        pose_a(h)
+        w = h.J("spine01")
+        h.arm_ik("R", (-0.11, w[1] - 0.27, w[2] - 0.02), pole=(-1.0, 0.5, -0.6))
+        h.hand_to("R", palm=(0.2, 0.8, 0.55), axis=(0.0, -0.4, 0.92))
+        h.look(yaw=-12, pitch=14)
+        pinch(h, "R")
     return h, {"a": pose_a, "b": pose_b}
 
 
@@ -1665,37 +1722,29 @@ def build_arlo():
     moustache(h, fz, width=1.3, thick=0.008, droop=20.0)
     brimmed(h, mat("cap_red", cloth, (0.6, 0.13, 0.1), 0.8, 0.2, 0.2), crown=(20, 12, -6), off=0.012)
 
+    mug(h, "R")
+
     def pose_a(h):
         stand(h, "standing04", mix=("standing02", 0.5))
-        hp = h.J("upperleg01.L")
-        c = h.J("spine03")
-        h.arm_ik("L", (hp[0] + 0.09, hp[1] - 0.07, hp[2] + 0.07), pole=(1.0, 0.8, -0.2))
-        h.arm_ik("R", (-0.17, c[1] - 0.24, c[2] - 0.02), pole=(-1.0, 0.4, -0.7))
         stance(h, narrow=3)
         h.lean(pitch=-5)
+        h.solve()
+        on_hip(h, "L")
+        sh = h.J("upperarm01.R")
+        h.arm_ik("R", (sh[0] + 0.02, sh[1] - 0.3, sh[2] - 0.25), pole=(-1.0, 0.4, -0.7))
+        h.hand_to("R", axis=(0.0, 0.1, 1.0), palm=(1.0, -0.3, 0.0))
         h.look(yaw=8, pitch=-6, tilt=-4)
-        fist(h, "R", 50.0)
+        fist(h, "R")
         fist(h, "L", 30.0)
 
-    def pose_b(h):
+    def pose_b(h):          # a pull from the mug
         pose_a(h)
-        c = h.J("spine01")
-        h.arm_ik("R", (-0.24, c[1] - 0.27, c[2] + 0.12), pole=(-1.0, 0.3, -0.8))
-        h.look(yaw=4, pitch=-8, tilt=-6)
         h.lean(pitch=-3)
-        fist(h, "R", 50.0)
-
-    pose_a(h)
-    hp = h.J("wrist.R")
-    steel = mat("mug_steel", flat, (0.62, 0.64, 0.66), 0.3, 0.9)
-    g = V(h.bone_point("wrist.R", 0.0)) + V((0.0, -0.075, 0.035))
-    up = Vector((0, 0, 1))
-    a, bb = frame_for(up, Vector((1, 0, 0)))
-    mug = sweep("mug", [(g - up * 0.06, a, bb, 0.03, 0.03), (g + up * 0.06, a, bb, 0.036, 0.036)], steel, seg=14, subsurf=1)
-    h.attach_posed(mug, "wrist.R")
-    lid = sweep("mug_lid", [(g + up * 0.06, a, bb, 0.037, 0.037), (g + up * 0.075, a, bb, 0.034, 0.034)],
-                mat("mug_lid", flat, (0.06, 0.06, 0.06), 0.4), seg=14)
-    h.attach_posed(lid, "wrist.R")
+        h.look(yaw=-6, pitch=-9, tilt=2)
+        h.solve()
+        bring(h, "R", h.rim, on_head(h, "mouth") + np.array((0.0, -0.022, -0.012)), (1.0, 0.25, -0.75),
+              lambda: h.hand_to("R", axis=(0.0, 0.62, 0.78), palm=(1.0, -0.15, 0.1)))
+        fist(h, "R")
     return h, {"a": pose_a, "b": pose_b}
 
 
@@ -1728,78 +1777,163 @@ def in_pocket(h, side, up=0.0):
     hand_at(h, side, "upperleg01", (0.065, -0.075, -0.02 + up), (1.0, 0.6, -0.4))
 
 
-def held_axes(h, side):
-    g, out, along, nrm = grip(h, side)
-    return g, out, along, nrm, Matrix((nrm, along, out)).transposed()
+def on_head(h, name):
+    """Where a landmark of the head (h.lm) is in the pose solved now."""
+    i = mb.rig().index["head"]
+    return h.p[i] + h.D[i] @ (np.asarray(h.lm[name], float) - h.h0[i])
+
+
+def carried(h, side, rest_pt):
+    """Where a point that rides on the hand (given in the rest pose) is in the pose solved now."""
+    i = mb.rig().index["wrist." + side]
+    return h.p[i] + h.D[i] @ (np.asarray(rest_pt, float) - h.h0[i])
+
+
+def bring(h, side, rest_pt, target, pole, turn=None, n=4):
+    """Put a point that rides on the hand (the lip of a mug, the tip of a blade) at target:
+    the wrist goes wherever leaves it there, with the hand turned by turn() each time."""
+    sg = 1.0 if side == "L" else -1.0
+    target = np.asarray(target, float)
+    w = target.copy()
+    for _ in range(n):
+        h.arm_ik(side, w, pole=(sg * pole[0], pole[1], pole[2]))
+        if turn:
+            turn()
+        w = w + (target - carried(h, side, rest_pt))
+    return np.linalg.norm(target - carried(h, side, rest_pt))
+
+
+def show(h, side, to, up=(0.0, -0.3, 0.95)):
+    """Turn a hand so that what lies in it (a phone, a notebook, a card) faces the point `to`, its top along `up`."""
+    c = carried(h, side, h.hand_axes(side)[0])
+    h.hand_to(side, palm=np.asarray(to, float) - c, axis=up)
+
+
+def eyes(h):
+    return (on_head(h, "lidL") + on_head(h, "lidR")) / 2
+
+
+def pinch(h, side, index=38.0, rest=62.0, thumb=18.0):
+    """Thumb and forefinger closed on something thin, the other fingers curled out of the way."""
+    h.relax(side)
+    h.curl(side, index, fingers=(2,), spread=(1.0, 1.1, 0.6))
+    h.curl(side, rest, fingers=(3, 4, 5), thumb=thumb)
+
+
+def held_axes(h, side, r=0.012):
+    """The rest-pose frame of a fist closed round something of radius r that runs out of
+    its thumb side: (centre, out past the thumb, along the fingers, palm normal, a rotation
+    whose x is the palm normal, y the fingers and z the way out). Notes r for fist()."""
+    _c, along, across, nrm = h.hand_axes(side)
+    h.held[side] = r
+    return fist_centre(h, side, r), V(across), V(along), V(nrm), Matrix((nrm, along, across)).transposed()
+
+
+def fist_now(h, side):
+    """Where the middle of side's closed fist is in the pose solved now (character space)."""
+    i = mb.rig().index["wrist." + side]
+    r = h.held.get(side)
+    h.solve()
+    return h.p[i] + h.D[i] @ (np.array(fist_centre(h, side, r if isinstance(r, float) else 0.012)) - h.h0[i])
+
+
+def fist_on(h, side, at, d, pole, bend=60.0, palm=None):
+    """Close side's hand on a bar that passes through `at` along d: the thumb side of the
+    fist points along d (the palm facing `palm` if given) and the wrist goes wherever puts
+    the middle of the fist on the bar (a wrist put on the bar leaves the fist a hand's
+    width off it)."""
+    at, d = np.asarray(at, float), _unit(d)
+    h.arm_ik(side, at, pole)
+    for _ in range(8):
+        h.hand_to(side, axis=d, palm=palm, bend=bend)
+        h.nudge_wrist(side, h.J("wrist." + side) + (at - fist_now(h, side)))
 
 
 def radio(h, side="R", layer="outfit"):
-    g, out, along, nrm, R = held_axes(h, side)
+    g, out, along, nrm, R = held_axes(h, side, 0.019)
     blk = mat("radio", flat, (0.07, 0.07, 0.08), 0.5)
-    hold(h, side, box("radio", g + out * 0.04, 0.015, 0.027, 0.06, mat("radio_body", flat, (0.9, 0.55, 0.08), 0.5), rot=R), layer)
-    hold(h, side, tube("aerial", [g + out * 0.09 + along * 0.012, g + out * 0.22 + along * 0.012], 0.004, blk, seg=6), layer)
-    hold(h, side, box("radio_face", g + out * 0.055 + nrm * 0.013, 0.002, 0.016, 0.022,
+    hold(h, side, box("radio", g + out * 0.03, 0.015, 0.026, 0.06, mat("radio_body", flat, (0.9, 0.55, 0.08), 0.5), rot=R), layer)
+    hold(h, side, tube("aerial", [g + out * 0.08 + along * 0.012, g + out * 0.21 + along * 0.012], 0.004, blk, seg=6), layer)
+    hold(h, side, box("radio_face", g + out * 0.062 + nrm * 0.0155, 0.001, 0.016, 0.02,
                       mat("radio_lcd", emissive, (0.5, 0.9, 0.45), 0.6), rot=R, subsurf=0), layer)
+    h.mic = np.array(g + out * 0.03 + nrm * 0.016)
 
 
 def knife(h, side="R", layer="outfit"):
-    g, out, along, nrm, R = held_axes(h, side)
-    hold(h, side, tube("knife_grip", [g - out * 0.05, g + out * 0.045], 0.012, mat("grip_blk", flat, (0.06, 0.05, 0.05), 0.6), seg=8), layer)
-    hold(h, side, box("blade", g + out * 0.13, 0.002, 0.014, 0.085, mat("steel", flat, (0.7, 0.72, 0.75), 0.25, 0.95), rot=R, subsurf=0), layer)
+    """A fixed blade in a hammer grip: the blade leaves the fist past the thumb, its edge toward the knuckles."""
+    g, out, along, nrm, R = held_axes(h, side, 0.011)
+    blk = mat("grip_blk", flat, (0.06, 0.05, 0.05), 0.6)
+    hold(h, side, tube("knife_grip", [g - out * 0.055, g + out * 0.05], 0.011, blk, seg=8), layer)
+    hold(h, side, box("knife_guard", g + out * 0.053, 0.006, 0.02, 0.004, blk, rot=R, subsurf=0), layer)
+    hold(h, side, box("blade", g + out * 0.14, 0.002, 0.014, 0.085, mat("steel", flat, (0.7, 0.72, 0.75), 0.25, 0.95), rot=R, subsurf=0), layer)
+    h.blade = np.array(out)
 
 
 def bar_in_fist(h, side="R", back=0.2, fwd=0.5, layer="outfit"):
-    g, out, along, nrm, R = held_axes(h, side)
+    g, out, along, nrm, R = held_axes(h, side, 0.012)
     iron = mat("iron", flat, (0.2, 0.2, 0.22), 0.45, 0.8)
-    hold(h, side, tube("bar", [g - out * back, g + out * fwd, g + out * (fwd + 0.05) + along * 0.045], 0.011, iron, seg=8), layer)
+    hold(h, side, tube("bar", [g - out * back, g + out * fwd, g + out * (fwd + 0.05) + along * 0.045], 0.012, iron, seg=8), layer)
+    h.blade = np.array(out)
 
 
 def wrench(h, side="R", layer="outfit"):
-    g, out, along, nrm, R = held_axes(h, side)
+    g, out, along, nrm, R = held_axes(h, side, 0.009)
     st = mat("steel", flat, (0.7, 0.72, 0.75), 0.25, 0.95)
-    hold(h, side, box("wrench", g + out * 0.07, 0.004, 0.011, 0.12, st, rot=R), layer)
-    hold(h, side, box("wrench_jaw", g + out * 0.2, 0.005, 0.024, 0.022, st, rot=R), layer)
+    hold(h, side, box("wrench", g + out * 0.075, 0.004, 0.011, 0.125, st, rot=R), layer)
+    hold(h, side, box("wrench_jaw", g + out * 0.21, 0.005, 0.024, 0.022, st, rot=R), layer)
 
 
 def pistol(h, side="R", layer="outfit"):
-    g, out, along, nrm, R = held_axes(h, side)
+    g, out, along, nrm, R = held_axes(h, side, 0.015)
     gun = mat("gun", flat, (0.08, 0.08, 0.09), 0.35, 0.7)
     hold(h, side, box("pistol_grip", g + out * 0.0, 0.011, 0.017, 0.05, gun, rot=R), layer)
     hold(h, side, box("pistol_slide", g + out * 0.055 + along * 0.05, 0.012, 0.075, 0.017, gun, rot=R), layer)
 
 
-def cane(h, side="R", layer="outfit"):
-    """Planted in front of the hand: call after the standing pose is set and grounded (h.apply())."""
-    w = h.J("wrist." + side)
+def mug(h, side="R", layer="outfit"):
+    """A steel travel mug, the hand round its middle and its lid at the thumb side."""
+    g, out, along, nrm, R = held_axes(h, side, 0.033)
+    steel = mat("mug_steel", flat, (0.62, 0.64, 0.66), 0.3, 0.9)
+    a, bb = frame_for(out, along)
+    hold(h, side, sweep("mug", [(g - out * 0.075, a, bb, 0.029, 0.029), (g + out * 0.07, a, bb, 0.035, 0.035)], steel, seg=14, subsurf=1), layer)
+    hold(h, side, sweep("mug_lid", [(g + out * 0.07, a, bb, 0.036, 0.036), (g + out * 0.085, a, bb, 0.033, 0.033)],
+                        mat("mug_lid", flat, (0.06, 0.06, 0.06), 0.4), seg=14), layer)
+    h.rim = np.array(g + out * 0.085 + nrm * 0.03)      # the lip of the lid on the palm's far side, where he drinks
+
+
+def cane(h, side="R", length=0.86, layer="outfit"):
+    """A walking stick: its handle through the fist, the shaft dropping between the fingers the way the arm points."""
+    g, out, along, nrm, R = held_axes(h, side, 0.013)
     wood = mat("cane", flat, (0.5, 0.3, 0.14), 0.4)
-    top = V((w[0], w[1] - 0.03, w[2] - 0.03))
-    tip = V((w[0] * 1.05, w[1] - 0.1, 0.0))
-    h.attach_posed(tube("cane", [tip, top], [0.012, 0.015], wood, seg=8), "wrist." + side, layer)
-    h.attach_posed(tube("cane_handle", [top + V((0, 0.06, 0.0)), top, top + V((0, -0.05, -0.012))], 0.013, wood, seg=8), "wrist." + side, layer)
+    hold(h, side, tube("cane_handle", [g - out * 0.06, g, g + out * 0.055 + along * 0.008], 0.013, wood, seg=8), layer)
+    hold(h, side, tube("cane", [g, g + along * length], [0.013, 0.01], wood, seg=8), layer)
+    h.blade = np.array(along)
+    return g
 
 
-def slab(h, side, name, material, to, long=0.07, wide=0.036, thick=0.005, face=None, off=(0, 0, 0), layer="outfit"):
-    """A phone or notebook in the hand for the pose solved now, its face turned toward the point `to`."""
-    w = h.J("wrist." + side)
-    c = V(w) + V(off)
-    d = (V(to) - c).normalized()
-    R = rot_to(d)
-    h.attach_posed(box(name, c, long, wide, thick, material, rot=R, subsurf=0), "wrist." + side, layer)
+def slab(h, side, name, material, long=0.07, wide=0.036, thick=0.005, face=None, up=0.02, layer="outfit"):
+    """A phone or notebook in the hand: its back on the fingers, which close round its far
+    edge, its top at the thumb side and its face the way the palm looks."""
+    c0, along, across, nrm = h.hand_axes(side)
+    h.held[side] = ("slab", wide)
+    R = Matrix((nrm, along, across)).transposed()
+    c = V(c0 + nrm * (0.017 + thick) + along * (wide - 0.014) + across * up)
+    hold(h, side, box(name, c, thick, wide, long, material, rot=R, subsurf=0), layer)
     if face is not None:
-        h.attach_posed(box(name + "_face", c + d * (thick + 0.001), long * 0.9, wide * 0.88, 0.001, face, rot=R, subsurf=0),
-                       "wrist." + side, layer)
+        hold(h, side, box(name + "_face", c + V(nrm) * (thick + 0.001), 0.001, wide * 0.88, long * 0.9, face, rot=R, subsurf=0), layer)
 
 
 def jerrycan(h, side="L", col=(0.7, 0.1, 0.08), layer="outfit"):
-    """Hanging from the fist for the pose solved now."""
-    w = h.J("wrist." + side)
+    """A fuel can hanging from the fist by its handle."""
+    g, out, along, nrm, R = held_axes(h, side, 0.011)
     red = mat("can_%.2f" % col[0], flat, col, 0.45)
-    c = V((w[0], w[1] - 0.02, w[2] - 0.23))
-    h.attach_posed(box("can", c, 0.06, 0.11, 0.14, red), "wrist." + side, layer)
-    h.attach_posed(tube("can_handle", [c + V((0, -0.07, 0.14)), c + V((0, -0.05, 0.19)), c + V((0, 0.05, 0.19)), c + V((0, 0.07, 0.14))],
-                        0.011, red, seg=6), "wrist." + side, layer)
-    h.attach_posed(tube("can_spout", [c + V((0, -0.08, 0.14)), c + V((0, -0.13, 0.2))], 0.014,
-                        mat("can_cap", flat, (0.08, 0.08, 0.08), 0.5), seg=6), "wrist." + side, layer)
+    top = g + along * 0.075
+    c = top + along * 0.14
+    hold(h, side, box("can", c, 0.06, 0.14, 0.11, red, rot=R), layer)
+    hold(h, side, tube("can_handle", [top - out * 0.07, g - out * 0.05 - along * 0.004, g + out * 0.05 - along * 0.004, top + out * 0.07],
+                       0.011, red, seg=6), layer)
+    hold(h, side, tube("can_spout", [top + out * 0.08, top + out * 0.13 - along * 0.06], 0.014,
+                       mat("can_cap", flat, (0.08, 0.08, 0.08), 0.5), seg=6), layer)
 
 
 def brimmed(h, material, crown=(22, 14, -2), off=0.013, brim=(0.065, 0.085, 6.0), layer="outfit", ring_w=None):
@@ -1964,17 +2098,26 @@ def build_partner():
 
     def pose_a(h):
         stand(h, "standing02", mix=("standing01", 0.3))
-        stance(h, narrow=4)
-        in_pocket(h, "L")
-        in_pocket(h, "R")
+        stance(h, narrow=4, arms_in=6)
+        hand_at(h, "L", "spine03", (0.02, -0.24, 0.0), (1.0, 0.5, -0.6))      # one wrist held in the other hand, low in front
+        hand_at(h, "R", "spine03", (-0.04, -0.2, -0.03), (1.0, 0.5, -0.6))
         h.look(yaw=10, tilt=5)
+        fist(h, "L", 35.0)
+        fist(h, "R", 25.0)
 
-    def pose_b(h):
+    def via(h):
         pose_a(h)
-        hand_at(h, "R", "neck01", (0.035, 0.085, 0.045), (1.0, 0.25, 0.5))
+        hand_at(h, "R", "shoulder01", (0.12, -0.2, 0.02), (1.0, 0.4, -0.7))
+        h.look(yaw=4, pitch=4)
+        fist(h, "R", 25.0)
+
+    def pose_b(h):          # a hand to the back of a tired neck
+        pose_a(h)
+        hand_at(h, "R", "neck01", (0.105, 0.02, 0.06), (1.0, 0.25, 0.5))
         h.look(yaw=-4, pitch=10, tilt=-4)
         h.lean(pitch=3)
-    return h, {"a": pose_a, "b": pose_b}
+        fist(h, "R", 25.0)
+    return h, {"a": pose_a, "b": pose_b, "via": [(0.4, via)]}
 
 
 def build_teen():
@@ -2000,24 +2143,24 @@ def build_teen():
     def pose_a(h):
         stand(h, "standing02", mix=("standing01", 0.45))
         stance(h, narrow=5)
+        h.look(yaw=-4, pitch=24)
+        h.solve()
         c = h.J("spine02")
-        h.arm_ik("R", (-0.045, c[1] - 0.25, c[2] + 0.04), pole=(-1.0, 0.5, -0.7))
-        h.arm_ik("L", (0.05, c[1] - 0.24, c[2] + 0.02), pole=(1.0, 0.5, -0.7))
-        h.look(yaw=2, pitch=24)
-        fist(h, "R", 35.0)
-        fist(h, "L", 35.0)
+        h.arm_ik("R", (-0.1, c[1] - 0.27, c[2] + 0.07), pole=(-1.0, 0.5, -0.7))
+        show(h, "R", eyes(h))
+        hand_at(h, "L", "upperleg01", (0.11, -0.03, -0.12), (1.0, 0.7, -0.2))
+        fist(h, "R")
+        fist(h, "L", 25.0)
 
-    def pose_b(h):
+    def pose_b(h):          # something makes her look up
         pose_a(h)
         c = h.J("spine02")
-        h.arm_ik("L", (0.14, c[1] - 0.12, c[2] - 0.2), pole=(1.0, 0.6, -0.4))
+        h.arm_ik("R", (-0.13, c[1] - 0.24, c[2] - 0.06), pole=(-1.0, 0.5, -0.7))
+        h.hand_to("R", palm=(0.2, 0.3, 0.92), axis=(0.0, -0.9, 0.3))
         h.look(yaw=24, pitch=-22, tilt=6)
-        fist(h, "L", 20.0)
+        fist(h, "R")
 
-    pose_a(h)
-    w = h.J("wrist.R")
-    slab(h, "R", "phone", mat("phone", flat, (0.05, 0.05, 0.06), 0.3), to=h.J("head") + np.array((0, -0.05, 0.06)),
-         face=mat("screen", emissive, (0.55, 0.75, 1.0), 1.6), off=(0.03, -0.045, 0.05))
+    slab(h, "R", "phone", mat("phone", flat, (0.05, 0.05, 0.06), 0.3), face=mat("screen", emissive, (0.55, 0.75, 1.0), 1.6))
     return h, {"a": pose_a, "b": pose_b}
 
 
@@ -2037,8 +2180,8 @@ def build_child():
     def pose_a(h):
         stand(h, "standing02", mix=("standing04", 0.3))
         stance(h, narrow=6)
-        hand_at(h, "L", "spine01", (0.075, -0.1, -0.04), (1.0, 0.4, -0.6))
-        hand_at(h, "R", "spine01", (0.075, -0.1, -0.04), (1.0, 0.4, -0.6))
+        hand_at(h, "L", "spine01", (0.075, -0.16, -0.05), (1.0, 0.4, -0.6))
+        hand_at(h, "R", "spine01", (0.075, -0.16, -0.05), (1.0, 0.4, -0.6))
         h.look(yaw=-8, pitch=-8, tilt=6)
         fist(h, "L", 50.0)
         fist(h, "R", 50.0)
@@ -2076,21 +2219,29 @@ def build_elder():
         stand(h, "standing02")
         stance(h, narrow=6)
         h.lean(pitch=7)
-        hand_at(h, "R", "upperleg01", (0.1, -0.2, 0.06), (1.0, 0.5, -0.5))
-        hand_at(h, "L", "upperleg01", (0.07, 0.02, -0.05), (1.0, 0.6, -0.3))
+        h.solve()
+        hand_at(h, "R", "upperleg01", (0.13, -0.2, 0.02), (1.0, 0.5, -0.5))
+        h.hand_to("R", fingers=(-0.04, -0.1, -1.0), axis=(0.1, -1.0, 0.0))        # leaning on it
+        hand_at(h, "L", "upperleg01", (0.1, 0.0, -0.1), (1.0, 0.6, -0.3))
         h.look(yaw=6, pitch=-8)
-        fist(h, "R", 55.0)
+        fist(h, "R")
+        fist(h, "L", 25.0)
 
-    def pose_b(h):
+    def pose_b(h):          # and pointing with it
         pose_a(h)
-        hand_at(h, "R", "upperleg01", (0.13, -0.3, 0.3), (1.0, 0.5, -0.7))
         h.lean(pitch=-5)
+        h.solve()
+        hand_at(h, "R", "upperleg01", (0.14, -0.3, 0.2), (1.0, 0.5, -0.7))
+        h.hand_to("R", fingers=(-0.1, -0.86, -0.5), axis=(0.0, -0.5, 0.86))
         h.look(yaw=-8, pitch=-8, tilt=-4)
-        fist(h, "R", 55.0)
+        fist(h, "R")
 
+    h.held["R"] = 0.013
     pose_a(h)
     h.apply()
-    cane(h, "R")
+    g = carried(h, "R", fist_centre(h, "R", 0.013))
+    d = h.D[mb.rig().index["wrist.R"]] @ h.hand_axes("R")[1]
+    cane(h, "R", length=float(g[2] / max(0.5, -d[2])))
     return h, {"a": pose_a, "b": pose_b}
 
 
@@ -2117,16 +2268,26 @@ def build_teo():
     h.attach(tube("driver", [(hipx - 0.085, rt[1] - 0.05, rt[2] + 0.01), (hipx - 0.085, rt[1] - 0.05, rt[2] + 0.1)], 0.009,
                   mat("tool_red", flat, (0.75, 0.12, 0.1), 0.4), seg=6), "root")
     sh = h.h0[ix["upperarm01.L"]]
-    h.attach(ring("coax", (sh[0] - 0.035, sh[1] + 0.005, sh[2] - 0.2), (0, 1, 0), (0, 0, 1), 0.1, 0.22, 0.016,
+    # the coil hangs a finger's depth off his chest, so the hand that steadies it can close round the front strand
+    coil, ry, rz = np.array((sh[0] - 0.035, sh[1] - 0.02, sh[2] - 0.2)), 0.13, 0.22
+    h.attach(ring("coax", tuple(coil), (0, 1, 0), (0, 0, 1), ry, rz, 0.016,
                   mat("coax", flat, (0.05, 0.05, 0.05), 0.45), seg=28), "spine01")
+    t = math.radians(180.0 - 12.0)
+    grab = coil + np.array((0.0, math.cos(t) * ry, math.sin(t) * rz))
+    up = _unit((0.0, math.sin(t) * ry, -math.cos(t) * rz))
+    h.held["L"] = 0.016
+    h.grips = {"L": ("coax",)}
 
     def pose_a(h):
         stand(h, "standing02", mix=("standing04", 0.5))
         stance(h, narrow=4)
-        hand_at(h, "L", "shoulder01", (0.045, -0.12, -0.1), (1.0, 0.3, -0.9))
         on_hip(h, "R")
         h.look(yaw=-10, tilt=-5)
-        fist(h, "L", 50.0)
+        h.solve()
+        sp = ix["spine01"]
+        # the hand lies over the strand and holds it to his chest: palm in, fingers round its far side
+        fist_on(h, "L", h.p[sp] + h.D[sp] @ (grab - h.h0[sp]), h.D[sp] @ up, (1.0, 0.2, -0.5), palm=(-0.25, 1.0, 0.0))
+        fist(h, "L")
 
     def pose_b(h):
         pose_a(h)
@@ -2156,23 +2317,28 @@ def build_inez():
     def pose_a(h):
         stand(h, "standing02", mix=("standing04", 0.35))
         stance(h, narrow=5)
-        hand_at(h, "R", "shoulder01", (0.03, -0.17, 0.0), (1.0, 0.4, -0.8))
-        hand_at(h, "L", "spine03", (0.09, -0.22, 0.02), (1.0, 0.5, -0.6))
         h.look(yaw=-14, pitch=4, tilt=-10)
-        fist(h, "R", 55.0)
-        fist(h, "L", 30.0)
+        h.solve()
+        hand_at(h, "R", "shoulder01", (0.05, -0.22, -0.02), (1.0, 0.4, -0.8))       # listening: the radio up by her shoulder
+        h.hand_to("R", axis=(-0.1, 0.1, 1.0), palm=(0.7, 0.7, 0.0))
+        hand_at(h, "L", "spine03", (0.12, -0.24, 0.04), (1.0, 0.5, -0.6))
+        h.hand_to("L", palm=(-0.2, 0.35, 0.9), axis=(0.0, -0.85, 0.5))
+        fist(h, "R")
+        fist(h, "L")
 
-    def pose_b(h):
+    def pose_b(h):          # she keys it and reads a call sign off the notebook
         pose_a(h)
-        hand_at(h, "R", "head", (0.03, -0.17, -0.045), (1.0, 0.3, -0.7))
-        hand_at(h, "L", "spine02", (0.07, -0.25, 0.06), (1.0, 0.5, -0.6))
-        h.look(yaw=8, pitch=10, tilt=0)
-        fist(h, "R", 55.0)
-        fist(h, "L", 30.0)
+        h.look(yaw=8, pitch=12, tilt=0)
+        h.solve()
+        bring(h, "R", h.mic, on_head(h, "mouth") + np.array((-0.02, -0.07, -0.02)), (1.0, 0.3, -0.7),
+              lambda: h.hand_to("R", axis=(-0.15, 0.2, 0.95), palm=(0.35, 0.9, 0.15)))
+        hand_at(h, "L", "spine02", (0.1, -0.27, 0.07), (1.0, 0.5, -0.6))
+        show(h, "L", eyes(h), up=(0.0, -0.6, 0.8))
+        fist(h, "R")
+        fist(h, "L")
 
-    pose_a(h)
-    slab(h, "L", "notebook", mat("notebook", flat, (0.12, 0.25, 0.2), 0.6), to=h.J("head"), long=0.075, wide=0.055, thick=0.008,
-         face=mat("paper", flat, (0.93, 0.92, 0.85), 0.7), off=(-0.01, -0.05, 0.05))
+    slab(h, "L", "notebook", mat("notebook", flat, (0.12, 0.25, 0.2), 0.6), long=0.075, wide=0.05, thick=0.008,
+         face=mat("paper", flat, (0.93, 0.92, 0.85), 0.7), up=0.01)
     return h, {"a": pose_a, "b": pose_b}
 
 
@@ -2198,18 +2364,27 @@ def build_hank():
     def pose_a(h):
         stand(h, "standing02", mix=("standing04", 0.3))
         stance(h, narrow=3)
-        hand_at(h, "L", "spine01", (0.085, -0.17, -0.09), (1.0, 0.3, -0.6))
-        hand_at(h, "R", "spine01", (0.085, -0.17, -0.09), (1.0, 0.3, -0.6))
+        for s_, sg in (("L", 1.0), ("R", -1.0)):        # thumbs hooked in the bib's sides, fists on his chest
+            hand_at(h, s_, "spine02", (0.1, -0.2, 0.03), (1.0, 0.45, -0.55))
+            h.hand_to(s_, axis=(-sg * 0.35, 0.25, 0.9), palm=(-sg * 0.55, 0.8, -0.1))
         h.look(yaw=6, pitch=0)
-        fist(h, "L", 50.0)
-        fist(h, "R", 50.0)
+        fist(h, "L", 62.0, thumb=-8.0)
+        fist(h, "R", 62.0, thumb=-8.0)
 
-    def pose_b(h):
+    def via(h):             # the hand comes off his chest and out before it goes up
         pose_a(h)
-        hand_at(h, "R", "head", (0.1, -0.15, 0.085), (1.0, 0.1, -0.3))
-        h.look(yaw=2, pitch=8)
+        hand_at(h, "R", "shoulder01", (0.1, -0.3, 0.02), (1.0, 0.3, -0.7))
+        h.look(yaw=4, pitch=4)
         fist(h, "R", 30.0)
-    return h, {"a": pose_a, "b": pose_b}
+
+    def pose_b(h):          # two fingers to the brim of his hat
+        pose_a(h)
+        e = on_head(h, "lidR")
+        h.arm_ik("R", (e[0] - 0.075, e[1] - 0.085, e[2] + 0.03), pole=(-1.0, 0.1, -0.35))
+        h.hand_to("R", fingers=(0.75, 0.1, 0.65), palm=(0.2, 0.6, -0.75))
+        h.look(yaw=2, pitch=8)
+        fist(h, "R", 22.0)
+    return h, {"a": pose_a, "b": pose_b, "via": [(0.4, via)]}
 
 
 def build_dell():
@@ -2276,16 +2451,25 @@ def build_hollis():
         stand(h, "standing04", mix=("standing02", 0.45))
         stance(h, narrow=3)
         on_hip(h, "L")
-        hand_at(h, "R", "upperleg01", (0.14, -0.1, 0.02), (1.0, 0.6, -0.4))
+        hand_at(h, "R", "upperleg01", (0.16, -0.07, -0.05), (1.0, 0.7, -0.3))
+        h.hand_to("R", axis=(-0.15, -0.75, -0.6), palm=(1.0, 0.0, -0.2))
         h.look(yaw=10, tilt=-5)
-        fist(h, "R", 55.0)
+        fist(h, "R")
 
-    def pose_b(h):
+    def via(h):             # the wrench swings out and round, clear of the apron
         pose_a(h)
-        hand_at(h, "R", "shoulder01", (0.1, -0.24, -0.1), (1.0, 0.4, -0.8))
+        hand_at(h, "R", "upperleg01", (0.2, -0.26, 0.16), (1.0, 0.5, -0.5))
+        h.hand_to("R", axis=(-0.2, -0.9, 0.3), palm=(1.0, 0.0, 0.0))
+        h.look(yaw=8, tilt=-2)
+        fist(h, "R")
+
+    def pose_b(h):          # making a point with it
+        pose_a(h)
+        hand_at(h, "R", "shoulder01", (0.12, -0.34, -0.1), (1.0, 0.35, -0.8))
+        h.hand_to("R", axis=(-0.15, -0.45, 0.88), palm=(1.0, 0.1, 0.0))
         h.look(yaw=4, pitch=-4, tilt=4)
-        fist(h, "R", 55.0)
-    return h, {"a": pose_a, "b": pose_b}
+        fist(h, "R")
+    return h, {"a": pose_a, "b": pose_b, "via": [(0.45, via)]}
 
 
 def build_driver():
@@ -2341,33 +2525,158 @@ def build_phone():
     def pose_a(h):
         stand(h, "standing02", mix=("standing01", 0.4))
         stance(h, narrow=6)
-        hand_at(h, "R", "shoulder01", (0.1, -0.22, 0.42), (1.0, 0.2, -0.6))
-        on_hip(h, "L")
-        h.look(yaw=-14, pitch=-22)
         h.lean(pitch=-4)
-        fist(h, "R", 30.0)
+        h.look(yaw=-14, pitch=-22)
+        h.solve()
+        hand_at(h, "R", "shoulder01", (0.1, -0.24, 0.4), (1.0, 0.2, -0.6))        # held up for a signal
+        show(h, "R", eyes(h), up=(0.0, 0.0, 1.0))
+        on_hip(h, "L")
+        fist(h, "R")
+        fist(h, "L", 30.0)
 
-    def pose_b(h):
+    def pose_b(h):          # and brought down to look: nothing
         pose_a(h)
-        hand_at(h, "R", "spine01", (0.05, -0.27, -0.03), (1.0, 0.5, -0.7))
-        hand_at(h, "L", "spine01", (0.02, -0.26, -0.07), (1.0, 0.5, -0.7))
-        h.look(yaw=-4, pitch=20)
         h.lean(pitch=5)
-        fist(h, "R", 30.0)
+        h.look(yaw=-6, pitch=22)
+        h.solve()
+        hand_at(h, "R", "spine01", (0.1, -0.29, -0.05), (1.0, 0.5, -0.7))
+        show(h, "R", eyes(h))
+        fist(h, "R")
 
-    pose_a(h)
-    slab(h, "R", "phone", mat("phone", flat, (0.05, 0.05, 0.06), 0.3), to=h.J("head") + np.array((0, 0.0, 0.08)),
-         face=mat("screen", emissive, (0.55, 0.75, 1.0), 1.6), off=(-0.01, -0.02, 0.075))
+    slab(h, "R", "phone", mat("phone", flat, (0.05, 0.05, 0.06), 0.3), face=mat("screen", emissive, (0.55, 0.75, 1.0), 1.6))
     return h, {"a": pose_a, "b": pose_b}
 
 
-# ---- the people you may have to fight (column 3 is the strike)
+# ---- the people you may have to fight: a stance, then a strike of six frames (see slash, chop, swing_fist)
 ANGRY = {"eyebrows-left-down": 0.9, "eyebrows-right-down": 0.9, "mouth-compression": 0.5, "nose-left-elevation": 0.5,
          "nose-right-elevation": 0.5}
 
 
 def guard(h, w=0.4):
     stand(h, "fight03", mix=("standing02", w))
+
+
+def lunge(h, base, fwd=0.0, drop=0.0, step=0.0, lift=0.0, yaw=0.0, pitch=0.0, roll=0.0, lead="R", side=0.0):
+    """One moment of a step in, from the fighting stance base(h) sets: the hips are fwd
+    metres ahead of where they stood and drop lower, the leading foot step metres ahead
+    of its place (lift off the ground while it travels) and the other foot where it was;
+    the trunk is turned yaw to the left and bent pitch forward."""
+    base(h)
+    feet = {s_: h.J("foot." + s_) for s_ in "LR"}
+    h.lean(pitch=pitch, yaw=yaw, roll=roll)
+    h.root_shift[:] = (side, -fwd, -drop)
+    sg = 1.0 if lead == "L" else -1.0
+    rear = "L" if lead == "R" else "R"
+    h.leg_ik(lead, feet[lead] + np.array((0.0, -step, lift)), pole=(sg * 0.25, -1.0, 0.1))
+    h.leg_ik(rear, feet[rear], pole=(-sg * 0.6, -1.0, 0.0))
+
+
+def slash(h, base, k, reach=1.0, left=None):
+    """Frame k (1..6) of a forehand slash off a lunge, for a blade in the right fist:
+    1 the arm cocks back and the weight with it, 2-3 the step goes in and the arm comes
+    round wide with the blade trailing, 4 the cut lands across the front at full reach,
+    5 it carries through to the left hip, 6 the foot comes back.
+
+    A blade in a hammer grip cuts like a hatchet: it swings in the plane of blade and
+    forearm, palm up, the edge leading, so the blade lags the forearm all the way round."""
+    r = reach
+    body = [dict(fwd=-0.04, drop=0.03, yaw=-24, pitch=0),
+            dict(fwd=0.08 * r, drop=0.06 * r, step=0.22 * r, lift=0.06, yaw=-10, pitch=6),
+            dict(fwd=0.17 * r, drop=0.11 * r, step=0.42 * r, yaw=6, pitch=10),
+            dict(fwd=0.23 * r, drop=0.14 * r, step=0.45 * r, yaw=26, pitch=14),
+            dict(fwd=0.23 * r, drop=0.14 * r, step=0.45 * r, yaw=44, pitch=18),
+            dict(fwd=0.10 * r, drop=0.06 * r, step=0.20 * r, lift=0.02, yaw=14, pitch=6)][k - 1]
+    #        wrist from the right shoulder (to the right, forward, up), elbow, blade, palm
+    arm = [((0.16, 0.06, 0.14), (1.0, 0.7, -0.4), (-0.35, 0.55, 0.75), (0.3, -0.8, 0.5)),
+           ((0.34, -0.2, 0.06), (1.0, 0.5, -0.5), (-0.85, 0.45, 0.3), (0.1, -0.3, 0.95)),
+           ((0.22, -0.44, -0.02), (1.0, 0.3, -0.6), (-0.95, -0.25, 0.15), (0.0, 0.0, 1.0)),
+           ((-0.12, -0.5, -0.1), (1.0, 0.2, -0.7), (-0.6, -0.8, 0.0), (0.0, 0.1, 1.0)),
+           ((-0.36, -0.26, -0.24), (1.0, 0.2, -0.7), (0.5, -0.82, -0.25), (-0.1, 0.3, 0.95)),
+           ((-0.16, -0.3, -0.28), (1.0, 0.4, -0.6), (0.3, -0.75, 0.6), (0.9, 0.2, 0.3))][k - 1]
+    lunge(h, base, **body)
+    hand_at(h, "R", "upperarm01", arm[0], arm[1])
+    h.hand_to("R", axis=arm[2], palm=arm[3])
+    if left is None:
+        # the empty hand: out in front to check while the blade is back, pulled in as the cut goes through
+        lh = [((-0.1, -0.36, -0.1), (1.0, 0.3, -0.8)), ((-0.08, -0.34, -0.12), (1.0, 0.3, -0.8)),
+              ((0.0, -0.24, -0.18), (1.0, 0.5, -0.6)), ((0.08, -0.1, -0.28), (1.0, 0.8, -0.3)),
+              ((0.1, -0.06, -0.3), (1.0, 0.9, -0.2)), ((0.0, -0.22, -0.2), (1.0, 0.5, -0.6))][k - 1]
+        hand_at(h, "L", "upperarm01", lh[0], lh[1])
+        fist(h, "L", 30.0)
+    else:
+        left(h)
+    h.look(yaw=-0.8 * body["yaw"], pitch=-0.5 * body["pitch"])
+    fist(h, "R")
+
+
+
+
+def chop(h, base, k, reach=1.0, left=None):
+    """Frame k (1..6) of a downward blow with a bar in the right fist, off a step in:
+    1 it goes back over the shoulder, 2-3 the step and the arm coming over, 4 it lands
+    out in front, 5 it carries on down, 6 the foot comes back."""
+    r = reach
+    body = [dict(fwd=-0.04, drop=0.02, yaw=-20, pitch=-4),
+            dict(fwd=0.08 * r, drop=0.05 * r, step=0.22 * r, lift=0.06, yaw=-10, pitch=0),
+            dict(fwd=0.17 * r, drop=0.1 * r, step=0.42 * r, yaw=4, pitch=8),
+            dict(fwd=0.22 * r, drop=0.13 * r, step=0.45 * r, yaw=16, pitch=16),
+            dict(fwd=0.22 * r, drop=0.14 * r, step=0.45 * r, yaw=26, pitch=24),
+            dict(fwd=0.10 * r, drop=0.06 * r, step=0.20 * r, lift=0.02, yaw=8, pitch=8)][k - 1]
+    arm = [((0.1, 0.04, 0.2), (1.0, 0.5, -0.6), (-0.15, 0.85, 0.5)),
+           ((0.14, -0.1, 0.3), (1.0, 0.3, -0.7), (-0.2, 0.45, 0.87)),
+           ((0.08, -0.36, 0.22), (1.0, 0.2, -0.8), (-0.1, -0.35, 0.93)),
+           ((-0.04, -0.47, -0.04), (1.0, 0.2, -0.8), (0.0, -0.85, 0.5)),
+           ((-0.12, -0.36, -0.32), (1.0, 0.3, -0.7), (0.15, -0.9, -0.4)),
+           ((0.0, -0.28, -0.2), (1.0, 0.4, -0.7), (0.0, -0.55, 0.83))][k - 1]
+    lunge(h, base, **body)
+    hand_at(h, "R", "upperarm01", arm[0], arm[1])
+    h.hand_to("R", axis=arm[2], palm=(1.0, 0.0, 0.0))
+    if left is None:
+        lh = [((-0.08, -0.34, -0.1), (1.0, 0.3, -0.8)), ((-0.06, -0.32, -0.14), (1.0, 0.3, -0.8)),
+              ((0.02, -0.22, -0.2), (1.0, 0.5, -0.6)), ((0.08, -0.1, -0.28), (1.0, 0.8, -0.3)),
+              ((0.1, -0.06, -0.3), (1.0, 0.9, -0.2)), ((0.0, -0.22, -0.2), (1.0, 0.5, -0.6))][k - 1]
+        hand_at(h, "L", "upperarm01", lh[0], lh[1])
+        fist(h, "L", 30.0)
+    else:
+        left(h)
+    h.look(yaw=-0.8 * body["yaw"], pitch=-0.6 * body["pitch"])
+    fist(h, "R")
+
+
+def swing_fist(h, base, k, reach=1.0):
+    """Frame k (1..6) of a wild right hand from someone who has never been taught: the
+    fist goes back, the body falls in behind it, and it lands at the end of a stumble."""
+    r = reach
+    body = [dict(fwd=-0.03, drop=0.02, yaw=-26, pitch=4),
+            dict(fwd=0.07 * r, drop=0.04 * r, step=0.2 * r, lift=0.05, yaw=-12, pitch=8),
+            dict(fwd=0.15 * r, drop=0.08 * r, step=0.38 * r, yaw=8, pitch=14),
+            dict(fwd=0.21 * r, drop=0.1 * r, step=0.42 * r, yaw=30, pitch=20),
+            dict(fwd=0.21 * r, drop=0.11 * r, step=0.42 * r, yaw=46, pitch=24),
+            dict(fwd=0.09 * r, drop=0.05 * r, step=0.18 * r, lift=0.02, yaw=14, pitch=12)][k - 1]
+    arm = [((0.14, 0.1, -0.02), (1.0, 0.8, -0.2)), ((0.3, -0.06, 0.04), (1.0, 0.6, -0.3)),
+           ((0.26, -0.34, 0.06), (1.0, 0.3, -0.4)), ((-0.06, -0.5, 0.04), (1.0, 0.2, -0.5)),
+           ((-0.34, -0.26, -0.08), (1.0, 0.2, -0.6)), ((-0.1, -0.24, -0.16), (1.0, 0.4, -0.7))][k - 1]
+    lh = [((-0.06, -0.28, -0.08), (1.0, 0.4, -0.8)), ((-0.04, -0.26, -0.1), (1.0, 0.4, -0.8)),
+          ((0.04, -0.16, -0.16), (1.0, 0.6, -0.5)), ((0.1, -0.04, -0.24), (1.0, 0.9, -0.2)),
+          ((0.1, -0.02, -0.26), (1.0, 0.9, -0.2)), ((0.0, -0.2, -0.14), (1.0, 0.5, -0.7))][k - 1]
+    lunge(h, base, **body)
+    hand_at(h, "R", "upperarm01", arm[0], arm[1])
+    hand_at(h, "L", "upperarm01", lh[0], lh[1])
+    h.look(yaw=-0.8 * body["yaw"], pitch=-0.6 * body["pitch"])
+    fist(h, "R", 80.0, thumb=30.0)
+    fist(h, "L", 70.0, thumb=30.0)
+
+
+def blends(pose_a, pose_b, ts):
+    """Pose functions for the moments ts on the way from pose_a to pose_b."""
+    def at(t):
+        def fn(h):
+            ka, kb = key(h, pose_a), key(h, pose_b)
+            h.set_pose(h.blend(ka[0], kb[0], t))
+            h.root_shift[:] = 0
+            h.solve()
+        return fn
+    return [at(t) for t in ts]
 
 
 def build_siphon():
@@ -2413,7 +2722,17 @@ def build_siphon():
         h.arm_ik("L", (s_[0] + 0.14, s_[1] - 0.5, s_[2] - 0.04), pole=(1.0, 0.3, -0.8))
         h.look(yaw=-4, pitch=2)
         fist(h, "R", 55.0)
-    return h, {"a": pose_a, "b": pose_b}
+
+    def fire(h):            # the kick: muzzle up, elbows giving
+        pose_b(h)
+        s_ = h.J("upperarm01.R")
+        h.arm_ik("R", (s_[0] + 0.1, s_[1] - 0.53, s_[2] + 0.07), pole=(-1.0, 0.2, -0.8))
+        h.arm_ik("L", (s_[0] + 0.14, s_[1] - 0.44, s_[2] + 0.02), pole=(1.0, 0.3, -0.8))
+        h.turn("wrist.R", mb.rot("x", -16.0))
+        h.look(yaw=-4, pitch=0)
+        fist(h, "R", 55.0)
+    up = blends(pose_a, pose_b, (0.4, 0.8))
+    return h, {"a": pose_a, "strike": up + [pose_b, fire, pose_b] + blends(pose_a, pose_b, (0.45,)), "hit": 4}
 
 
 def build_cans():
@@ -2433,26 +2752,25 @@ def build_cans():
                 beard=("goatee", 0.01, mat("fuzz_gry", fuzz, gry, 0.5)))
     beanie(h, mat("beanie_org", knit, (0.72, 0.3, 0.07), 150.0), cuff=mat("beanie_org2", knit, (0.6, 0.24, 0.06), 150.0))
     knife(h, "R")
+    jerrycan(h, "L")
+
+    def base(h):
+        guard(h, 0.7)
+
+    def can(h):             # the can hangs at his side whatever the other hand does
+        hand_at(h, "L", "upperleg01", (0.2, 0.0, -0.04), (1.0, 0.7, -0.2))
+        h.hand_to("L", fingers=(0.1, 0.0, -1.0), axis=(0.0, -1.0, 0.0))
+        fist(h, "L")
 
     def pose_a(h):
-        guard(h, 0.7)
-        hand_at(h, "L", "upperleg01", (0.1, -0.02, 0.0), (1.0, 0.6, -0.2))
-        hand_at(h, "R", "upperleg01", (0.17, -0.2, 0.12), (1.0, 0.5, -0.5))
+        base(h)
         h.lean(roll=-4)
-        fist(h, "L", 60.0)
-        fist(h, "R", 55.0)
-
-    def pose_b(h):
-        guard(h, 0.45)
-        hand_at(h, "L", "upperleg01", (0.12, 0.0, 0.02), (1.0, 0.6, -0.2))
-        hand_at(h, "R", "shoulder01", (-0.1, -0.5, -0.12), (1.0, 0.3, -0.7))
-        h.lean(pitch=8, yaw=14)
-        fist(h, "L", 60.0)
-        fist(h, "R", 55.0)
-
-    pose_a(h)
-    jerrycan(h, "L")
-    return h, {"a": pose_a, "b": pose_b}
+        h.solve()
+        hand_at(h, "R", "upperleg01", (0.2, -0.22, 0.12), (1.0, 0.5, -0.5))
+        h.hand_to("R", axis=(0.25, -0.8, 0.5), palm=(1.0, 0.1, 0.2))
+        can(h)
+        fist(h, "R")
+    return h, {"a": pose_a, "strike": [lambda h, k=k: slash(h, base, k, 0.8, can) for k in range(1, 7)], "hit": 4}
 
 
 def build_knife():
@@ -2468,17 +2786,17 @@ def build_knife():
     beanie(h, mat("beanie_blk", knit, (0.1, 0.1, 0.12), 150.0), line=(20, 10, -16), cuff=mat("beanie_blk2", knit, (0.16, 0.16, 0.19), 150.0))
     knife(h, "R")
 
-    def pose_a(h):
+    def base(h):
         guard(h, 0.35)
-        hand_at(h, "R", "spine03", (0.2, -0.3, -0.04), (1.0, 0.5, -0.6))
-        hand_at(h, "L", "spine01", (0.15, -0.26, -0.04), (1.0, 0.4, -0.8))
-        fist(h, "R", 55.0)
 
-    def pose_b(h):
-        stand(h, "fight01", mix=("fight03", 0.45))
-        hand_at(h, "R", "shoulder01", (-0.06, -0.58, -0.08), (1.0, 0.2, -0.8))
-        fist(h, "R", 55.0)
-    return h, {"a": pose_a, "b": pose_b}
+    def pose_a(h):          # blade low and forward, the empty hand up
+        base(h)
+        hand_at(h, "R", "spine03", (0.2, -0.3, -0.04), (1.0, 0.5, -0.6))
+        h.hand_to("R", axis=(0.25, -0.8, 0.5), palm=(1.0, 0.1, 0.2))
+        hand_at(h, "L", "spine01", (0.15, -0.26, -0.04), (1.0, 0.4, -0.8))
+        fist(h, "R")
+        fist(h, "L", 30.0)
+    return h, {"a": pose_a, "strike": [lambda h, k=k: slash(h, base, k) for k in range(1, 7)], "hit": 4}
 
 
 def build_prybar():
@@ -2495,32 +2813,41 @@ def build_prybar():
     finish_body(h, mat("skin_prybar", skin_mh, (0.86, 0.65, 0.55), age=0.4, stubble=brn),
                 beard=("full", 0.012, fz), scalp=(field_scalp(h, front=40), 0.004, fz))
 
-    def pose_a(h):
+    bar_in_fist(h, "R", back=0.18, fwd=0.56)
+    h.held["L"] = 0.012
+
+    def base(h):
         guard(h, 0.6)
-        hand_at(h, "R", "upperleg01", (0.1, -0.2, 0.14), (1.0, 0.5, -0.5))
-        hand_at(h, "L", "spine01", (0.14, -0.27, -0.06), (1.0, 0.4, -0.7))
-        fist(h, "R", 55.0)
-        fist(h, "L", 55.0)
 
-    def pose_b(h):
-        guard(h, 0.35)
-        h.lean(pitch=8, yaw=-14)
-        h.solve()
-        hand_at(h, "R", "spine03", (0.12, -0.26, 0.08), (1.0, 0.5, -0.5))
-        hand_at(h, "L", "spine01", (0.02, -0.5, -0.04), (1.0, 0.3, -0.7))
-        aim_wrist(h, "R", h.D[mb.rig().index["wrist.R"]] @ h.bar_dir, h.J("wrist.L") - h.J("wrist.R"))
-        h.look(yaw=8, pitch=-6)
-        fist(h, "R", 55.0)
-        fist(h, "L", 55.0)
+    def both(h, at, d, span, pole=(1.0, 0.5, -0.5)):
+        """The right fist at a spot from the right shoulder with the bar pointing along d, the left fist span up the bar."""
+        d = _unit(d)
+        hand_at(h, "R", "upperarm01", at, pole)
+        h.hand_to("R", axis=d, bend=60.0)
+        d = h.D[mb.rig().index["wrist.R"]] @ h.blade      # where it really points, the wrist having its limits
+        fist_on(h, "L", fist_now(h, "R") + d * span, d, (1.0, 0.4, -0.7))
+        fist(h, "R")
+        fist(h, "L")
 
-    pose_a(h)
-    a, b = V(h.J("wrist.R")), V(h.J("wrist.L"))
-    d = (b - a).normalized()
-    h.bar_dir = h.D[mb.rig().index["wrist.R"]].T @ np.array(d)
-    iron = mat("iron", flat, (0.2, 0.2, 0.22), 0.45, 0.8)
-    off = V((0, -0.035, 0.0))
-    h.attach_posed(tube("bar", [a - d * 0.2 + off, b + d * 0.22 + off, b + d * 0.27 + off + V((0, -0.04, 0.02))], 0.012, iron, seg=8), "wrist.R")
-    return h, {"a": pose_a, "b": pose_b}
+    def pose_a(h):          # the bar across him like a gate
+        base(h)
+        both(h, (0.02, -0.2, -0.34), (0.62, -0.1, 0.78), 0.42)
+
+    def smash(h, k):        # both hands slide to the end of the bar and bring it over and down, off a step in
+        body = [dict(fwd=-0.04, drop=0.02, yaw=-12, pitch=-6),
+                dict(fwd=0.08, drop=0.05, step=0.22, lift=0.06, yaw=-6, pitch=-2),
+                dict(fwd=0.17, drop=0.1, step=0.42, yaw=2, pitch=8),
+                dict(fwd=0.22, drop=0.13, step=0.45, yaw=8, pitch=18),
+                dict(fwd=0.22, drop=0.14, step=0.45, yaw=10, pitch=28),
+                dict(fwd=0.1, drop=0.06, step=0.2, lift=0.02, yaw=4, pitch=8)][k - 1]
+        # the left hand drops to the butt of the bar, under the right, the way a sledge is swung
+        arm = [((-0.15, -0.22, 0.3), (0.0, 0.35, 0.94), -0.105), ((-0.16, -0.14, 0.5), (0.0, 0.8, 0.6), -0.105),
+               ((-0.16, -0.36, 0.34), (0.0, -0.2, 0.98), -0.105), ((-0.16, -0.48, 0.02), (0.0, -0.85, 0.5), -0.105),
+               ((-0.17, -0.37, -0.26), (0.05, -0.92, -0.38), -0.105), ((-0.08, -0.26, -0.26), (0.4, -0.4, 0.82), 0.3)][k - 1]
+        lunge(h, base, **body)
+        both(h, arm[0], arm[1], arm[2], (1.0, 0.3, -0.7))
+        h.look(yaw=-0.8 * body["yaw"], pitch=-0.7 * body["pitch"])
+    return h, {"a": pose_a, "strike": [lambda h, k=k: smash(h, k) for k in range(1, 7)], "hit": 4}
 
 
 def build_kid():
@@ -2538,11 +2865,14 @@ def build_kid():
     add_hair(h, "short03", mat("hair_kid", hair_mh, (0.1, 0.07, 0.05)))
     finish_body(h, mat("skin_kid", skin_mh, (0.72, 0.52, 0.4)))
 
-    def pose_a(h):
+    def base(h):
         stand(h, "standing02", mix=("standing01", 0.3))
         stance(h, narrow=7)
         h.lean(pitch=12)
         h.solve()
+
+    def pose_a(h):
+        base(h)
         c = h.J("spine04")
         h.arm_ik("R", (0.035, c[1] - 0.15, c[2] + 0.07), pole=(-1.0, 0.3, -0.9))
         h.arm_ik("L", (-0.03, c[1] - 0.18, c[2] + 0.02), pole=(1.0, 0.3, -0.9))
@@ -2550,14 +2880,7 @@ def build_kid():
         fist(h, "R", 45.0)
         fist(h, "L", 45.0)
 
-    def pose_b(h):
-        guard(h, 0.5)
-        h.lean(pitch=6)
-        hand_at(h, "R", "spine01", (0.14, -0.26, -0.02), (1.0, 0.4, -0.8))
-        hand_at(h, "L", "spine01", (0.12, -0.3, 0.02), (1.0, 0.4, -0.8))
-        fist(h, "R", 70.0)
-        fist(h, "L", 70.0)
-    return h, {"a": pose_a, "b": pose_b}
+    return h, {"a": pose_a, "strike": [lambda h, k=k: swing_fist(h, base, k, 0.8) for k in range(1, 7)], "hit": 4}
 
 
 def build_thief():
@@ -2575,24 +2898,20 @@ def build_thief():
     backpack(h, s, mat("pack_blk", cloth, (0.12, 0.12, 0.13), 0.7, 0.2, 0.3), mat("strap", flat, (0.08, 0.08, 0.08), 0.7),
              size=(0.14, 0.085, 0.2), layer="outfit")
 
-    def pose_a(h):
+    bar_in_fist(h, "R", back=0.12, fwd=0.46)
+
+    def base(h):
         guard(h, 0.65)
-        hand_at(h, "R", "shoulder01", (0.0, -0.17, -0.07), (1.0, 0.3, -0.9))
+
+    def pose_a(h):          # the bar rides his shoulder
+        base(h)
+        hand_at(h, "R", "shoulder01", (0.02, -0.2, -0.1), (1.0, 0.3, -0.9))
+        h.hand_to("R", axis=(-0.1, 0.62, 0.78), palm=(1.0, 0.0, 0.0))
         on_hip(h, "L")
         h.look(yaw=6, tilt=-4)
-        fist(h, "R", 55.0)
-
-    def pose_b(h):
-        stand(h, "fight01", mix=("fight03", 0.5))
-        hand_at(h, "R", "spine01", (0.12, -0.5, 0.08), (1.0, 0.2, -0.8))
-        fist(h, "R", 55.0)
-
-    pose_a(h)
-    a = V(h.J("wrist.R")) + V((0, -0.03, 0.0))
-    iron = mat("iron", flat, (0.2, 0.2, 0.22), 0.45, 0.8)
-    h.attach_posed(tube("bar", [a + V((0.01, -0.06, -0.14)), a, a + V((-0.02, 0.26, 0.3)), a + V((-0.02, 0.3, 0.36)) + V((0, 0.04, -0.03))],
-                        0.012, iron, seg=8), "wrist.R")
-    return h, {"a": pose_a, "b": pose_b}
+        fist(h, "R")
+        fist(h, "L", 30.0)
+    return h, {"a": pose_a, "strike": [lambda h, k=k: chop(h, base, k) for k in range(1, 7)], "hit": 4}
 
 
 def build_lookout():
@@ -2618,23 +2937,18 @@ def build_lookout():
         h.attach(tube("binoc%d" % sg, [(sg * 0.022, yf - 0.012, zc + 0.03), (sg * 0.026, yf - 0.02, zc - 0.05)], [0.016, 0.022], blk, seg=10), "spine01")
     knife(h, "R")
 
-    def pose_a(h):
+    def base(h):
         guard(h, 0.7)
+
+    def pose_a(h):          # a hand shading her eyes, the knife down by her leg
+        base(h)
         hand_at(h, "L", "head", (0.095, -0.13, 0.075), (1.0, 0.1, -0.3))
-        hand_at(h, "R", "upperleg01", (0.15, -0.12, 0.08), (1.0, 0.6, -0.4))
+        hand_at(h, "R", "upperleg01", (0.17, -0.12, 0.06), (1.0, 0.6, -0.4))
+        h.hand_to("R", axis=(0.1, -0.85, -0.5), palm=(1.0, 0.0, 0.1))
         h.relax("L")
         h.look(yaw=-8, pitch=-4)
-        fist(h, "R", 55.0)
-
-    def pose_b(h):
-        guard(h, 0.4)
-        h.lean(pitch=2, yaw=12)
-        h.solve()
-        hand_at(h, "R", "shoulder01", (-0.08, -0.52, -0.1), (1.0, 0.2, -0.8))
-        hand_at(h, "L", "spine01", (0.16, -0.24, -0.04), (1.0, 0.4, -0.8))
-        h.look(yaw=-8, pitch=-12)
-        fist(h, "R", 55.0)
-    return h, {"a": pose_a, "b": pose_b}
+        fist(h, "R")
+    return h, {"a": pose_a, "strike": [lambda h, k=k: slash(h, base, k, 0.9) for k in range(1, 7)], "hit": 4}
 
 
 class Static:
@@ -2683,10 +2997,10 @@ CAST = {
     "hero_n": dict(build=lambda: build_hero("n"), layered=True),
     "hero_f": dict(build=lambda: build_hero("f"), layered=True),
     "hero_m": dict(build=lambda: build_hero("m"), layered=True),
-    "partner": dict(build=build_partner, layered=True, walk="LR"),
-    "teen": dict(build=build_teen, layered=True, walk="LR"),
+    "partner": dict(build=build_partner, layered=True, walk="-"),
+    "teen": dict(build=build_teen, layered=True, walk="R"),
     "child": dict(build=build_child, layered=True),
-    "elder": dict(build=build_elder, layered=True, walk="LR"),
+    "elder": dict(build=build_elder, layered=True, walk="R"),
     "ruth": dict(build=build_ruth),
     "arlo": dict(build=build_arlo),
     "teo": dict(build=build_teo),
@@ -2737,7 +3051,7 @@ def setup(W=CELL_W, H=CELL_H, ss=SS, foot=(FOOT_X, FOOT_Y), samples=None):
     cam.data.ortho_scale = W / (rh.PX_PER_UNIT * ss)
     g = bpy.data.objects["ground"]
     bpy.data.objects.remove(g, do_unlink=True)
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.75 * M, depth=0.02, vertices=48, location=(0, 0, -0.01))
+    bpy.ops.mesh.primitive_cylinder_add(radius=GROUND_R * M, depth=0.02, vertices=64, location=(0, 0, -0.01))
     g = bpy.context.object
     g.name = "ground"
     g.is_shadow_catcher = True
@@ -2790,9 +3104,262 @@ def carry_walk(h, phase, La, sides):
     h.solve()
 
 
+# ---- keeping hands (and what they hold) out of the body
+def _ray_dirs():
+    d = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
+    d += [(x, y, z) for x in (1, -1) for y in (1, -1) for z in (1, -1)]
+    d += [(x, y, 0) for x in (1, -1) for y in (1, -1)] + [(x, 0, z) for x in (1, -1) for z in (1, -1)]
+    R = mb.rot("z", 11.0) @ mb.rot("x", 7.0) @ mb.rot("y", 5.0)     # off the mesh's own grid
+    return [Vector((R @ _unit(v)).tolist()) for v in d]
+
+
+RAYS = None
+CLEAR_SKIP = ("eyes", "brows", "lashes", "teeth", "tongue")
+
+
+class Clear:
+    """Finds a hand, a wrist or something held that has sunk into the torso, the legs, the
+    head or what is worn on them, and moves the wrist until it is out.
+
+    A garment that encloses space (a shirt, trousers, a hat's crown) is tested by rays from
+    the point: each surface crossed outward counts +1, inward -1, so the mean over all
+    directions is how many layers enclose the point, whatever is nested or open at the
+    neck. A sheet (an apron, a brim, a strap) encloses nothing: there the test is whether
+    the hand straddles it."""
+
+    def __init__(self, h):
+        global RAYS
+        RAYS = RAYS or _ray_dirs()
+        self.h = h
+        ix = mb.rig().index
+        arm = np.zeros(h.nb, bool)
+        for s_ in "LR":
+            arm[_below("upperarm01." + s_)] = True
+        self.obst = []
+        for name, p in h.parts.items():
+            if name in CLEAR_SKIP:
+                continue
+            wa = p.w[:, arm].sum(1)
+            faces = [f for f in p.faces if max(wa[v] for v in f) < 0.5]
+            if len(faces) >= 8:
+                self.obst.append(dict(name=name, part=p, faces=faces, thin=None))
+        for obj, bi, rest, _layer in h.props:
+            if arm[bi] or len(obj.data.polygons) < 4:
+                continue
+            v = np.array([x.co[:] for x in obj.data.vertices], float)
+            self.obst.append(dict(name=obj.name, prop=(bi, rest), v=v, faces=[tuple(pl.vertices) for pl in obj.data.polygons], thin=None))
+        self.test = {}
+        for s_ in "LR":
+            hb = np.zeros(h.nb, bool)
+            hb[_below("wrist." + s_)] = True
+            hb[ix["lowerarm02." + s_]] = True
+            sa = np.zeros(h.nb, bool)
+            sa[_below("upperarm01." + s_)] = True
+            pts = []
+            for p in h.parts.values():
+                idx = np.nonzero(p.w[:, hb].sum(1) > 0.5)[0]
+                if len(idx):
+                    pts.append((p, idx[::max(1, len(idx) // 240)]))
+            props = []
+            for obj, bi, rest, _layer in h.props:
+                if not sa[bi]:
+                    continue
+                me = obj.data
+                v = np.array([x.co[:] for x in me.vertices], float)
+                out = [v]
+                for e in me.edges:
+                    a, b = v[e.vertices[0]], v[e.vertices[1]]
+                    n = int(np.linalg.norm(b - a) / 0.012)
+                    if n > 1:
+                        t = np.linspace(0, 1, n + 1)[1:-1, None]
+                        out.append(a * (1 - t) + b * t)
+                out.append(np.array([v[list(pl.vertices)].mean(0) for pl in me.polygons]))
+                loc = np.concatenate(out)
+                props.append((bi, rest, loc[::max(1, len(loc) // 160)]))
+            self.test[s_] = (pts, props)
+
+    # -- geometry in the pose solved now
+    def _prop_pts(self, bi, rest, loc):
+        h = self.h
+        B = np.eye(4)
+        B[:3, :3] = h.D[bi]
+        B[:3, 3] = h.p[bi]
+        Mx = B @ rest
+        return loc @ Mx[:3, :3].T + Mx[:3, 3]
+
+    def _skin(self, p, idx):
+        h = self.h
+        A = np.einsum("vb,bij->vij", p.w[idx], h.D)
+        return np.einsum("vij,vj->vi", A, p.v0[idx]) + p.w[idx] @ h.T
+
+    def points(self, side):
+        pts, props = self.test[side]
+        out = [self._skin(p, idx) for p, idx in pts] + [self._prop_pts(*pr) for pr in props]
+        return np.concatenate(out) if out else np.zeros((0, 3))
+
+    def build(self):
+        """The obstacles for the pose solved now (the arms may move after this; these do not)."""
+        h = self.h
+        for o in self.obst:
+            v = h.skinned(o["part"]) if "part" in o else self._prop_pts(o["prop"][0], o["prop"][1], o["v"])
+            o["lo"], o["hi"] = v.min(0) - 0.02, v.max(0) + 0.02
+            o["bvh"] = BVHTree.FromPolygons(v.tolist(), o["faces"])
+            if o["thin"] is None:
+                o["thin"] = self._is_thin(o, v)
+
+    def _wind(self, bvh, p):
+        """(layers enclosing p, shortest way out as (distance along the surface normal, that normal))."""
+        tot = 0
+        best = None
+        o0 = Vector(p)
+        for d in RAYS:
+            o = o0
+            cnt = 0
+            last = None
+            for _ in range(10):
+                loc, nor, _i, _dist = bvh.ray_cast(o, d)
+                if loc is None:
+                    break
+                cnt += 1 if nor.dot(d) > 0 else -1
+                last = (loc, nor)
+                o = loc + d * 2e-4
+            tot += cnt
+            if last is not None:
+                n = last[1] if last[1].dot(d) > 0 else -last[1]
+                dep = (last[0] - o0).dot(n)
+                if best is None or dep < best[0]:
+                    best = (dep, np.array(n))
+        return tot / len(RAYS), best
+
+    def _is_thin(self, o, v):
+        fs = o["faces"]
+        hits = n = 0
+        for f in fs[::max(1, len(fs) // 24)]:
+            q = v[list(f)]
+            c = q.mean(0)
+            nr = np.cross(q[1] - q[0], q[2] - q[0])
+            ln = np.linalg.norm(nr)
+            if ln < 1e-12:
+                continue
+            nr /= ln
+            n += 1
+            if max(abs(self._wind(o["bvh"], c - nr * 0.012)[0]), abs(self._wind(o["bvh"], c + nr * 0.012)[0])) >= 0.6:
+                hits += 1
+        return n == 0 or hits < 0.5 * n
+
+    def worst(self, side):
+        """(depth, way out, what) for the point of this hand that is deepest in something, or None."""
+        P = self.points(side)
+        if not len(P):
+            return None
+        wr = self.h.p[mb.rig().index["wrist." + side]]
+        centre = self.h.bone_point("wrist." + side, 0.5)
+        best = None
+        mine = getattr(self.h, "grips", {}).get(side, ())
+        for o in self.obst:
+            if o["name"] in mine:       # what this hand is closed round is not in its way
+                continue
+            sel = np.all((P > o["lo"]) & (P < o["hi"]), axis=1)
+            for p in P[sel]:
+                near = o["bvh"].find_nearest(Vector(p), 0.09)
+                if near[0] is None:
+                    continue
+                if o["thin"]:
+                    if near[3] > 0.005:
+                        continue
+                    n = np.array(near[1])
+                    side_c = 1.0 if float(np.dot(centre - np.array(near[0]), n)) >= 0 else -1.0
+                    dep = 0.005 - side_c * float(np.dot(p - np.array(near[0]), n))
+                    cand = (dep, n * side_c, o["name"])
+                else:
+                    w, way = self._wind(o["bvh"], p)
+                    if abs(w) < 0.6 or way is None:
+                        continue
+                    cand = (way[0], way[1], o["name"])
+                if best is None or cand[0] > best[0]:
+                    best = cand
+        return best
+
+    def resolve(self, sides="LR", tol=0.003, margin=0.005, reach=0.2):
+        """Move each wrist until its hand is clear. Returns {side: (depth found, depth left, in what)}."""
+        h = self.h
+        h.solve()
+        self.build()
+        ix = mb.rig().index
+        rep = {}
+        for s_ in sides:
+            first = None
+            start = h.p[ix["wrist." + s_]].copy()
+            keep = (1e9, h.get_pose())
+            for _ in range(14):
+                w = self.worst(s_)
+                d = 0.0 if w is None else w[0]
+                if first is None:
+                    first = (d, w[2] if w else "")
+                if d < keep[0]:
+                    keep = (d, h.get_pose())
+                if d < tol:
+                    break
+                tgt = h.p[ix["wrist." + s_]] + w[1] * (d + margin)
+                if np.linalg.norm(tgt - start) > reach:
+                    break
+                h.nudge_wrist(s_, tgt)
+            h.set_pose(keep[1])
+            h.solve()
+            rep[s_] = (first[0], keep[0], first[1])
+        return rep
+
+
+def clear_hands(h):
+    """Take the hands of the pose solved now out of the body (see Clear). Looks whose hands
+    belong in something say so with h.buried = "LR"."""
+    if not hasattr(h, "parts"):
+        return {}
+    if getattr(h, "_clear", None) is None:
+        h._clear = Clear(h)
+    sides = "".join(s_ for s_ in "LR" if s_ not in getattr(h, "buried", ""))
+    return h._clear.resolve(sides) if sides else {}
+
+
+def key(h, fn):
+    """One key pose: bone rotations and where the root sits (a lunge moves it)."""
+    fn(h)
+    return (h.get_pose(), h.root_shift.copy())
+
+
+def put(h, fr):
+    """Pose h as one sheet column and stand it on the ground."""
+    L, shift = fr if isinstance(fr, tuple) else (fr, None)
+    h.set_pose(L)
+    h.root_shift[:] = 0
+    if shift is not None:
+        h.root_shift[:] = shift
+    rep = {} if os.environ.get("PEOPLE_NOCLEAR") else clear_hands(h)
+    h.apply()
+    return rep
+
+
+def along(h, keys, t):
+    """The pose at t on a path of keys [(time, key)], eased only by where the times sit."""
+    for (t0, k0), (t1, k1) in zip(keys, keys[1:]):
+        if t <= t1:
+            u = (t - t0) / (t1 - t0)
+            if u <= 0.0:
+                return k0
+            if u >= 1.0:
+                return k1
+            return (h.blend(k0[0], k1[0], u), k0[1] * (1 - u) + k1[1] * u)
+    return keys[-1][1]
+
+
 def frames_for(h, poses, walk=None):
-    """The sheet's columns as poses (arrays of bone rotations): the standing pose and its
-    gesture, then (walk = which arms keep their standing pose) one walk cycle."""
+    """The sheet's columns as poses: the standing pose and what follows it, then (walk =
+    which arms keep their standing pose) one walk cycle.
+
+    A neighbour's columns run from pose "a" to pose "b" at the FIDGET times, through any
+    "via" keys [(time, pose)] that steer a hand round the body; the game plays them out
+    and back. A fighter with "strike" has one pose per column instead (wind-up, swing,
+    hit, follow-through, recovery), which the game plays once, forward."""
     out = []
     if "static" in poses:
         return [None]
@@ -2803,14 +3370,15 @@ def frames_for(h, poses, walk=None):
             poses["walk"](h, k / WALK)
             out.append(h.get_pose())
     else:
-        poses["a"](h)
-        La = h.get_pose()
-        poses["b"](h)
-        Lb = h.get_pose()
-        out = [La if t == 0.0 else Lb if t == 1.0 else h.blend(La, Lb, t) for t in FIDGET]
+        ka = key(h, poses["a"])
+        if "strike" in poses:
+            out = [ka] + [key(h, fn) for fn in poses["strike"]]
+        else:
+            keys = [(0.0, ka)] + [(t, key(h, fn)) for t, fn in poses.get("via", [])] + [(1.0, key(h, poses["b"]))]
+            out = [along(h, keys, t) for t in FIDGET]
         if walk:
             for k in range(WALK):
-                carry_walk(h, k / WALK, La, walk)
+                carry_walk(h, k / WALK, ka[0], walk)
                 out.append(h.get_pose())
     return out
 
@@ -2850,10 +3418,11 @@ def render_look(name):
     cols = [int(c) for c in os.environ.get("PEOPLE_COLS", "").split(",") if c] or range(len(frames))
     cols = [c for c in cols if c < len(frames)]
     rows = [int(c) for c in os.environ.get("PEOPLE_ROWS", "").split(",") if c] or range(ROWS)
+    wide = set(range(1, 1 + len(poses["strike"]))) if "strike" in poses else set()
     for col in cols:
-        h.set_pose(frames[col])
-        h.root_shift[:] = 0
-        h.apply()
+        put(h, frames[col])
+        k = 1.0 if col in wide else GROUND_STAND / GROUND_R
+        ground.scale = (k, k, 1.0)
         for f in rows:
             ROOT_OBJ.rotation_euler = (0, 0, facing_angle(f))
             for suffix, vis, holdout, shadow in passes_for(name, lo):
@@ -2879,17 +3448,25 @@ def render_look(name):
                 scene.view_layers[0].material_override = nmat
                 bpy.ops.render.render(write_still=True)
         print("rendered", name, "col", col, flush=True)
-    kind = "walk" if "walk" in poses else ("static" if "static" in poses else "fidget")
-    json.dump({"layers": [p[0] for p in passes_for(name, lo)], "kind": kind}, open(os.path.join(CACHE, name + ".json"), "w"))
+    kind = "walk" if "walk" in poses else ("static" if "static" in poses else ("strike" if "strike" in poses else "fidget"))
+    meta = {"layers": [p[0] for p in passes_for(name, lo)], "kind": kind, "cell": [CELL_W, CELL_H]}
+    if kind == "strike":
+        meta.update(strike=len(poses["strike"]), hit=int(poses.get("hit", len(poses["strike"]) // 2 + 1)))
+    json.dump(meta, open(os.path.join(CACHE, name + ".json"), "w"))
 
 
-def anims_for(name, kind):
-    """name -> (first column, count). The hero's sheet is the standing pose then the walk."""
+def anims_for(name, meta):
+    """name -> (first column, count). The hero's sheet is the standing pose then the walk;
+    someone you fight has their stance, then the strike, then the walk."""
+    kind = meta["kind"]
     if kind == "walk":
         return {"idle": (0, 1), "walk": (1, WALK)}
-    anims = {"idle": (0, 1 if kind == "static" else len(FIDGET))}
-    if kind == "fidget" and CAST[name].get("walk"):
-        anims["walk"] = (len(FIDGET), WALK)
+    if kind == "strike":
+        anims = {"idle": (0, 1), "strike": (1, meta["strike"])}
+    else:
+        anims = {"idle": (0, 1 if kind == "static" else len(FIDGET))}
+    if kind in ("fidget", "strike") and CAST[name].get("walk"):
+        anims["walk"] = (sum(anims[list(anims)[-1]]), WALK)
     return anims
 
 
@@ -2920,9 +3497,15 @@ def _half(n):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-# where the shadow-catching disc of ground is in the render frame
+# where the shadow-catching disc of ground is in the render frame (the wide one for a strike)
 _yy, _xx = np.mgrid[0:CELL_H, 0:CELL_W]
-DISC = ((_xx - FOOT_X) / (0.75 * M * rh.PX_PER_UNIT * SS + 3)) ** 2 + ((_yy - FOOT_Y) / (0.375 * M * rh.PX_PER_UNIT * SS + 3)) ** 2 <= 1.0
+
+
+def _disc(r):
+    return ((_xx - FOOT_X) / (r * M * rh.PX_PER_UNIT * SS + 3)) ** 2 + ((_yy - FOOT_Y) / (r / 2 * M * rh.PX_PER_UNIT * SS + 3)) ** 2 <= 1.0
+
+
+DISC = {True: _disc(GROUND_R), False: _disc(GROUND_STAND)}
 
 
 def pack(name):
@@ -2933,14 +3516,19 @@ def pack(name):
     if not os.path.exists(meta_p):
         return None
     meta = json.load(open(meta_p))
-    anims = anims_for(name, meta["kind"])
-    # group the columns into sheets: the hero's walk shares the standing sheet
+    if meta.get("cell") != [CELL_W, CELL_H]:
+        print("stale cache (frame size) for", name, flush=True)
+        return None
+    anims = anims_for(name, meta)
+    # group the columns into sheets: the hero's walk shares the standing sheet; a strike and
+    # a walk of one's own get their own, each trimmed to what it needs
     if meta["kind"] == "walk":
         sheets = {"": list(range(1 + WALK))}
     else:
         sheets = {"": list(range(*[anims["idle"][0], anims["idle"][0] + anims["idle"][1]]))}
-        if "walk" in anims:
-            sheets["_walk"] = list(range(anims["walk"][0], anims["walk"][0] + anims["walk"][1]))
+        for an in ("strike", "walk"):
+            if an in anims:
+                sheets["_" + an] = list(range(anims[an][0], anims[an][0] + anims[an][1]))
     info = dict(rows=ROWS, layers=meta["layers"], kind=meta["kind"])
     os.makedirs(OUT_DIR, exist_ok=True)
     for file, cols in sheets.items():
@@ -2953,6 +3541,7 @@ def pack(name):
         # sheet at half size, and the figure's cells no longer have to be wide enough to hold it.
         # The normal pass has no ground in it, so its alpha is the figure alone.
         shadow = {}
+        disc = DISC[file == "_strike"]
         for suf, cells in layers.items():
             for key, (a, n) in cells.items():
                 ca, na = a[..., 3].astype(np.int32), n[..., 3].astype(np.int32)
@@ -2960,11 +3549,11 @@ def pack(name):
                     # one pixel wider than the figure, so its soft outline is not taken for shadow
                     wide = np.asarray(Image.fromarray(na.astype(np.uint8)).filter(ImageFilter.MaxFilter(3))).astype(np.int32)
                     sh = np.clip(ca - wide, 0, 255).astype(np.uint8)
-                    sh[~DISC] = 0
+                    sh[~disc] = 0
                     grown = sh
                     for _ in range(2):      # run the shadow in under the feet so no gap shows at the shoes
                         grown = np.asarray(Image.fromarray(grown).filter(ImageFilter.MaxFilter(7)))
-                    shadow[key] = np.where(wide > 0, grown, sh) * DISC
+                    shadow[key] = np.where(wide > 0, grown, sh) * disc
                 a[..., 3] = np.minimum(ca, na).astype(np.uint8)
 
         def box(alphas):
@@ -3030,7 +3619,9 @@ def pack(name):
         for an, (first, n) in anims.items():
             if first in cols:
                 info[an] = dict(dims, first=cols.index(first), n=n)
-    print("packed", name, {k: v for k, v in info.items() if k in ("idle", "walk")}, flush=True)
+                if an == "strike":
+                    info[an]["hit"] = meta["hit"] - 1      # the frame the blow lands on, counted from 0
+    print("packed", name, {k: v for k, v in info.items() if k in ("idle", "strike", "walk")}, flush=True)
     return info
 
 
@@ -3055,10 +3646,16 @@ def lineup(names):
         h, poses = CAST[name]["build"]()
         h.build()
         tiles = []
+        frames = None
         for pk in which:
             if "static" in poses:
                 if pk != which[0]:
                     continue
+            elif pk[0] == "c" and pk[1:].isdigit():      # a sheet column, as the game will show it
+                frames = frames or frames_for(h, poses, CAST[name].get("walk"))
+                if int(pk[1:]) >= len(frames):
+                    continue
+                put(h, frames[int(pk[1:])])
             elif pk.startswith("w"):
                 poses["walk"](h, float(pk[1:]) / WALK)
             elif pk in poses:
@@ -3067,16 +3664,23 @@ def lineup(names):
                 poses["idle"](h)
             else:
                 continue
-            h.root_shift[:] = 0
-            h.apply()
+            if not (pk[0] == "c" and pk[1:].isdigit()):
+                h.root_shift[:] = 0
+                h.apply()
             for f in fs:
                 ROOT_OBJ.rotation_euler = (0, 0, facing_angle(f))
                 scene.render.filepath = os.path.join(out, "lineup_tmp.png")
                 bpy.ops.render.render(write_still=True)
                 tiles.append(Image.open(scene.render.filepath).convert("RGBA"))
-        sheet = Image.new("RGBA", (W * len(tiles), H), (58, 62, 58, 255))
-        for i, t in enumerate(tiles):
-            sheet.alpha_composite(t, (W * i, 0))
+        if os.environ.get("LINEUP_GRID"):      # one row per facing, one column per pose
+            nf = len(fs)
+            sheet = Image.new("RGBA", (W * (len(tiles) // nf), H * nf), (58, 62, 58, 255))
+            for i, t in enumerate(tiles):
+                sheet.alpha_composite(t, (W * (i // nf), H * (i % nf)))
+        else:
+            sheet = Image.new("RGBA", (W * len(tiles), H), (58, 62, 58, 255))
+            for i, t in enumerate(tiles):
+                sheet.alpha_composite(t, (W * i, 0))
         sheet.save(os.path.join(out, "lineup_%s.png" % name))
         print("lineup", name, flush=True)
 
@@ -3134,6 +3738,83 @@ def portraits(names, size=(512, 600), out=None, final=False):
         print("portrait", name, flush=True)
 
 
+def hands(names):
+    """Close-ups of each hand in the chosen poses (LINEUP_POSE, default a,b), from three sides:
+    is the thing held in the grip, do the fingers close round it, does anything cut into the body?"""
+    out = os.environ.get("LINEUP_OUT", CACHE)
+    which = os.environ.get("LINEUP_POSE", "a,b").split(",")
+    sides = os.environ.get("HANDS_SIDE", "R,L").split(",")
+    S = int(os.environ.get("HANDS_PX", "360"))
+    span = float(os.environ.get("HANDS_SPAN", "0.42"))
+    for name in names:
+        scene, ground = setup(S, S, 2, (S // 2, S // 2), samples=SAMPLES)
+        h, poses = CAST[name]["build"]()
+        if "static" in poses:
+            continue
+        h.build()
+        frames = None
+        cam = scene.camera
+        ROOT_OBJ.rotation_euler = (0, 0, facing_angle(2))
+        tiles = []
+        for pk in which:
+            if pk[0] == "c" and pk[1:].isdigit():
+                frames = frames or frames_for(h, poses, CAST[name].get("walk"))
+                if int(pk[1:]) >= len(frames):
+                    continue
+                put(h, frames[int(pk[1:])])
+            else:
+                fn = poses.get(pk) or (poses.get("idle") if pk == "a" else None)
+                if fn is None:
+                    continue
+                put(h, key(h, fn))
+            bpy.context.view_layer.update()
+            for sd in sides:
+                c = h.bone_point("wrist." + sd, 0.6)
+                at = Vector((ROOT_OBJ.matrix_world @ h.root.matrix_local) @ Vector(c.tolist()))
+                for az, el in ((45, 30), (45 + 100, 15), (45 - 100, 15)):
+                    a, e = math.radians(az), math.radians(el)
+                    rh.aim(cam, at + Vector((math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e))) * 12, at)
+                    cam.data.shift_x = cam.data.shift_y = 0.0
+                    cam.data.ortho_scale = span * M
+                    scene.render.filepath = os.path.join(out, "hands_tmp.png")
+                    bpy.ops.render.render(write_still=True)
+                    tiles.append(Image.open(scene.render.filepath).convert("RGBA"))
+        if not tiles:
+            continue
+        per = 3 * len(sides)
+        sheet = Image.new("RGBA", (S * per, S * (len(tiles) // per)), (58, 62, 58, 255))
+        for i, t in enumerate(tiles):
+            sheet.alpha_composite(t, (S * (i % per), S * (i // per)))
+        sheet.convert("RGB").save(os.path.join(out, "hands_%s.jpg" % name), quality=90)
+        print("hands", name, flush=True)
+
+
+def check(names):
+    """Every column of every look: how deep a hand or a held thing sat in the body as posed,
+    and what is left after clear_hands moved it. Anything left over 4 mm is flagged."""
+    bad = 0
+    for name in names:
+        setup()
+        h, poses = CAST[name]["build"]()
+        if "static" in poses:
+            continue
+        h.build()
+        frames = frames_for(h, poses, CAST[name].get("walk"))
+        line = []
+        for col, fr in enumerate(frames):
+            rep = put(h, fr)
+            for s_, (d0, d1, what) in sorted(rep.items()):
+                if d0 >= 0.003:
+                    flag = "  LEFT IN" if d1 > 0.004 else ""
+                    bad += bool(flag)
+                    line.append("  col %2d %s: %4.1f cm in %s -> %.1f cm%s" % (col, s_, d0 * 100, what, d1 * 100, flag))
+        print("%-8s %d columns, %d moved" % (name, len(frames), len(line)), flush=True)
+        for ln in line:
+            print(ln, flush=True)
+        print("  thin: " + ", ".join(o["name"] for o in h._clear.obst if o["thin"]) if getattr(h, "_clear", None) else "", flush=True)
+    print("check done, %d left in" % bad, flush=True)
+
+
 def info(names):
     """Heights and how each look sits in the render frame (sheet pixels over every column and facing)."""
     el = math.radians(30)
@@ -3148,9 +3829,7 @@ def info(names):
         for L in frames_for(h, poses, CAST[name].get("walk")):
             if L is None:
                 continue
-            h.set_pose(L)
-            h.root_shift[:] = 0
-            h.apply()
+            put(h, L)
             for f in range(ROWS):
                 ROOT_OBJ.rotation_euler = (0, 0, facing_angle(f))
                 bpy.context.view_layer.update()
@@ -3173,6 +3852,10 @@ if __name__ == "__main__":
         info(todo)
     elif MODE == "lineup":
         lineup(todo)
+    elif MODE == "hands":
+        hands(todo)
+    elif MODE == "check":
+        check(todo)
     elif MODE == "portraits":
         portraits(todo)
     elif MODE == "faces":       # the dialogue box pictures, into assets/people

@@ -58,20 +58,28 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   procedural materials; lips, lids, nails and eyes use MakeHuman's own masks.
   Every named neighbour is their own person (Ruth's oxygen line and card box, Arlo's
   mug, Teo's coax and tool belt, Inez's handheld, Hank's straw hat, Dell's cap,
-  Hollis's shop apron) and so is everyone you can end up fighting. Each look has a
-  standing pose and a second one, six frames from the first to the second: a gesture
-  for a neighbour, the strike for a fighter. The hero (three builds, picked by the gender
+  Hollis's shop apron) and so is everyone you can end up fighting. A neighbour has a
+  standing pose and a second one, six frames from the first to the second (a gesture).
+  Someone you fight has a stance and their own six-frame attack, posed frame by frame
+  and played once: a lunge and slash for the knives, an overhead bar, a two-handed pry
+  bar, a wild punch, a pistol coming up. `people.json` names the frame the blow lands
+  on, and the fight times the damage number to it. The hero (three builds, picked by the gender
   on the family screen) and anyone who moves in a fight also have an 11-frame walk
   from MakeHuman's motion-captured cycle. Sheets are 8 facings by those columns at
   twice screen size, trimmed per look (`assets/people/people.json` holds each
   look's cell size, foot point, layers and animations; `game/person.gd` draws them).
+  Whatever someone holds is built in the frame of their closed fist with the fingers
+  wrapped to its size, and before a frame renders any hand, forearm or held thing that
+  ended up inside a body, clothes or a prop is moved back out along the surface.
+  `render_people.py check` runs that over every frame and lists anything left in;
+  `hands` renders close-ups of each hand, which is where a badly held thing shows.
   The family are layered (skin, outfit, item) so the family screen can tint skin.
   Ground shadows are split into their own half-size sheets and normal maps are half
   size too, which keeps the sheets small without touching the colour detail.
   `render_people.py faces` renders the dialogue-box faces (512 x 600 close-ups), `lineup` and `portraits`
   make review images, `info` prints each look's height and frame fit, and `pack`
   re-packs from the cache (`tools/.people_cache`, not in git). A full render is about
-  45 minutes at 48 samples as four single-threaded processes
+  an hour at 48 samples as four single-threaded processes
   (`PEOPLE_THREADS=1 PEOPLE_RESUME=1 PEOPLE_NOPACK=1`, then one `pack`). After packing, set `mipmaps/generate=true` in
   `assets/people/*.png.import` and run `godot --headless --import --path .` again.
   The old gray-box sheet (`tools/make_suburb.py`, assets/suburb.png) is only a

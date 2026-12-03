@@ -68,7 +68,8 @@ func setup(state: GameState, combat: Combat) -> void:
 		var member: Dictionary = s.members.get(u["role"], {})
 		var tone: Array = [] if member.is_empty() else Heritage.tone(int(member.get("heritage", 0)))
 		var n := Person.make(u["look"], 6 if u["team"] == "party" else 2, tone)
-		n.fidgets = false          # in a fight the gesture is the strike, played on attack
+		n.fidgets = false          # nobody fidgets in a fight; an attack plays the strike
+		n.warm()
 		n.position = cpos(u["cell"])
 		if c.night:
 			var l := PointLight2D.new()
@@ -289,10 +290,10 @@ func _next_event() -> void:
 			var from: Person = nodes[e["from"]]
 			var to: Person = nodes[e["to"]]
 			from.face_toward(to.position - from.position)
-			from.gesture(0.22, 2.2)       # a fighter's second pose is the strike
+			var lands := from.strike()    # the number and the flinch wait for the blow to land
 			var txt: String = (("%d!" % e["dmg"]) if e["solid"] else str(e["dmg"])) if e["hit"] else "miss"
 			var tw := create_tween()
-			tw.tween_interval(0.2)
+			tw.tween_interval(lands if lands >= 0.0 else 0.2)
 			tw.tween_callback(_flash.bind(from.position, e["ranged"]))
 			tw.tween_callback(_float.bind(to.position, txt, Color(1, 0.3, 0.2) if e["hit"] else Color(0.9, 0.9, 0.9)))
 			tw.tween_property(to, "modulate", Color(2, 0.6, 0.6) if e["hit"] else Color(1, 1, 1), 0.08)

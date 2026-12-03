@@ -357,6 +357,128 @@ class Human:
         self.L[wr] = np.eye(3) if hand is None else hand
         self.solve()
 
+    def leg_ik(self, side, target, pole=(0.0, -1.0, 0.0), foot=None):
+        """Put the ankle of leg side ('L'/'R') at target (character space, metres).
+
+        pole is where the knee leans (default: forward). foot is the foot's rotation in
+        character space; left out, the foot keeps the one it has now (flat stays flat)."""
+        self.solve()
+        ix = rig().index
+        ul1, ul2, ll1, ll2, ft = [ix[n + "." + side] for n in ("upperleg01", "upperleg02", "lowerleg01", "lowerleg02", "foot")]
+        keep = self.D[ft].copy() if foot is None else np.asarray(foot, float)
+        r1 = self.h0[ll1] - self.h0[ul1]
+        r2 = self.h0[ft] - self.h0[ll1]
+        l1, l2 = np.linalg.norm(r1), np.linalg.norm(r2)
+        r1, r2 = r1 / l1, r2 / l2
+        X = np.array((1.0, 0.0, 0.0))        # the knee's hinge in the rest pose
+        S = self.p[ul1]
+        d = np.asarray(target, float) - S
+        dist = float(np.clip(np.linalg.norm(d), abs(l1 - l2) + 1e-4, l1 + l2 - 1e-4))
+        dh = d / np.linalg.norm(d)
+        a = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist)
+        hgt = math.sqrt(max(0.0, l1 * l1 - a * a))
+        pl = np.asarray(pole, float)
+        pl = pl - dh * np.dot(pl, dh)
+        pl /= np.linalg.norm(pl)
+        E = S + dh * a + pl * hgt
+        u1 = (E - S) / l1
+        u2 = (S + dh * dist - E) / l2
+        n1 = np.cross(u1, u2)
+        if np.linalg.norm(n1) < 1e-4:
+            n1 = np.cross(pl, u1)
+        n1 /= np.linalg.norm(n1)
+
+        def frame(u, n):
+            n = n - u * np.dot(n, u)
+            n = n / np.linalg.norm(n)
+            return np.stack((u, np.cross(n, u), n), axis=1)
+        D1 = frame(u1, n1) @ frame(r1, X).T
+        D2 = frame(u2, n1) @ frame(r2, X).T
+        self.L[ul1] = self.D[self.par[ul1]].T @ D1
+        self.L[ul2] = np.eye(3)
+        self.L[ll1] = D1.T @ D2
+        self.L[ll2] = np.eye(3)
+        self.L[ft] = D2.T @ keep
+        self.solve()
+
+    def nudge_wrist(self, side, target):
+        """Move a wrist to target by the least change: the elbow opens or closes for the new
+        reach and the upper arm swings over. Twists, the hand and the fingers keep their pose."""
+        self.solve()
+        sh, ua1, ua2, la1, la2, wr = self._arm(side)
+        S, E, Wp = self.p[ua1], self.p[la1], self.p[wr]
+        l1, l2 = np.linalg.norm(E - S), np.linalg.norm(Wp - E)
+        d = np.asarray(target, float) - S
+        dist = float(np.clip(np.linalg.norm(d), abs(l1 - l2) + 1e-4, l1 + l2 - 1e-4))
+        n = np.cross(E - S, Wp - E)
+        if np.linalg.norm(n) > 1e-6:
+            n /= np.linalg.norm(n)
+            ang = lambda dd: math.acos(float(np.clip((l1 * l1 + l2 * l2 - dd * dd) / (2 * l1 * l2), -1, 1)))
+            delta = math.degrees(ang(dist) - ang(float(np.linalg.norm(Wp - S))))
+            # opening the elbow (a larger inside angle) turns the forearm against the fold
+            self.L[la1] = self.D[self.par[la1]].T @ rot_about(n, -delta) @ self.D[la1]
+            self.solve()
+        Wp = self.p[wr]
+        R = rot_between(Wp - S, d)
+        self.L[ua1] = self.D[self.par[ua1]].T @ R @ self.D[ua1]
+        self.solve()
+
+    def hand_to(self, side, axis=None, palm=None, fingers=None, twist=0.75, bend=52.0):
+        """Turn a hand in the pose solved now (character space directions; give one or two).
+
+        axis is where the thumb side of the fist points (the way a handle, a mug or a blade
+        held in it runs), palm where the palm faces, fingers where the knuckles point; the
+        first one given is met exactly, unless the wrist would have to bend more than `bend`
+        degrees. The roll about the forearm goes to the forearm (`twist` of it to its twist
+        bone, as a real forearm turns), the bend to the wrist."""
+        self.solve()
+        ix = rig().index
+        wr, la1, la2 = ix["wrist." + side], ix["lowerarm01." + side], ix["lowerarm02." + side]
+        _c, along, across, nrm = self.hand_axes(side)
+        rest = {"axis": across, "palm": nrm, "fingers": along}
+        want = [(k, np.asarray(v, float) / np.linalg.norm(v)) for k, v in (("axis", axis), ("palm", palm), ("fingers", fingers))
+                if v is not None]
+        (k1, w1) = want[0]
+        if len(want) == 1:
+            Dn = rot_between(self.D[wr] @ rest[k1], w1) @ self.D[wr]
+        else:
+            (k2, w2) = want[1]
+
+            def frame(a, b):
+                b = b - a * np.dot(a, b)
+                b = b / np.linalg.norm(b)
+                return np.stack((a, b, np.cross(a, b)), axis=1)
+            Dn = frame(w1, w2) @ frame(rest[k1], rest[k2]).T
+        u = self.p[wr] - self.p[la1]
+        u /= np.linalg.norm(u)
+        # a wrist only bends so far: past that the hand gives, not the joint
+        f = Dn @ along
+        over = math.degrees(math.acos(float(np.clip(np.dot(f, u), -1, 1)))) - bend
+        if over > 0.0:
+            ax = np.cross(f, u)
+            Dn = rot_about(ax / np.linalg.norm(ax), over) @ Dn
+        q = quat(Dn @ self.D[wr].T)
+        tw = np.array((q[0], *(u * np.dot(q[1:], u))))
+        if np.linalg.norm(tw) > 1e-6 and twist > 0.0:
+            ang = 2.0 * math.degrees(math.atan2(float(np.dot(q[1:], u)), float(q[0])))
+            ang = (ang + 180.0) % 360.0 - 180.0
+            Tw = rot_about(u, ang * twist)
+            self.L[la2] = self.D[self.par[la2]].T @ Tw @ self.D[la2]
+            self.solve()
+        self.L[wr] = self.D[self.par[wr]].T @ Dn
+        self.solve()
+
+    def wrist_bend(self, side):
+        """Degrees the hand is bent away from the line of the forearm (to catch a broken-looking wrist)."""
+        ix = rig().index
+        wr, la1 = ix["wrist." + side], ix["lowerarm01." + side]
+        _c, along, _a, _n = self.hand_axes(side)
+        u = self.p[wr] - self.p[la1]
+        u0 = self.h0[wr] - self.h0[la1]
+        a0 = math.degrees(math.acos(float(np.clip(np.dot(along, u0 / np.linalg.norm(u0)), -1, 1))))
+        a = math.degrees(math.acos(float(np.clip(np.dot(self.D[wr] @ along, u / np.linalg.norm(u)), -1, 1))))
+        return a - a0
+
     def hand_axes(self, side):
         """Rest-pose hand frame: (palm centre, along the fingers, across the knuckles, palm normal)."""
         ix = rig().index

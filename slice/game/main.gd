@@ -135,14 +135,19 @@ func _shot_later(spec: String) -> void:
 		print("TURNTEST rot=", world.rot, " tap_mismatches=", bad)
 		await get_tree().create_timer(1.0).timeout
 	if OS.has_environment("SHOT_POSE") and world != null:
-		# every person on screen mid-walk or holding their second pose (a fighter's strike)
+		# every person on screen mid-walk, or holding the blow of their strike (strike, or
+		# strikeN for frame N of it) or, having no strike, their second pose
+		var pose := OS.get_environment("SHOT_POSE")
 		for n in world.find_children("*", "Person", true, false):
 			var who: Person = n
-			if OS.get_environment("SHOT_POSE") == "walk":
+			if pose == "walk":
 				who.walking = true
 			else:
 				who.fidgets = false
-				who.gesture(30.0, 4.0)
+				if who.has_strike():
+					who.hold_strike(int(pose.trim_prefix("strike")) if pose.length() > 6 else -1)
+				else:
+					who.gesture(30.0, 4.0)
 		await get_tree().create_timer(0.75).timeout
 	if OS.has_environment("HUB_TEST"):
 		await _hub_test()
