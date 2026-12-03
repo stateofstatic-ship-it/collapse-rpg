@@ -126,12 +126,13 @@ def _ramp(nt, fac, lo, hi):
     return r.outputs["Result"]
 
 
-def weather(nt, b, col, rough, tier, sky_moss=True, moss_k=1.0, keep=None):
+def weather(nt, b, col, rough, tier, sky_moss=True, moss_k=1.0, keep=None, rust_k=0.0):
     """Layer the decline for `tier` over a colour and roughness and wire them into BSDF b.
 
     col and rough are node sockets or plain values."""
     grime, splash, streak, fade, moss, rough_up = TIERS[tier]
     moss *= moss_k
+    rust = (0.0, 0.0, 0.3, 0.6)[tier] * rust_k
     if keep:
         # e.g. keep={"fade": 0} for leaves, glass and lamps
         grime = keep.get("grime", grime); splash = keep.get("splash", splash)
@@ -177,12 +178,21 @@ def weather(nt, b, col, rough, tier, sky_moss=True, moss_k=1.0, keep=None):
     # rain streaks running down vertical faces
     if streak > 0:
         sv = nt.nodes.new("ShaderNodeMapping")
-        sv.inputs["Scale"].default_value = (9.0, 9.0, 0.35)
+        sv.inputs["Scale"].default_value = (3.0, 3.0, 0.25)
         nt.links.new(obj, sv.inputs["Vector"])
         st = _ramp(nt, _noise(nt, sv.outputs[0], 2.5, 3, 0.5), 0.58 - 0.12 * streak, 0.7)
         vert = _math(nt, "SUBTRACT", 1.0, _math(nt, "ABSOLUTE", nsep.outputs["Z"]), clamp=True)
         st = _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", st, vert), 0.6 * streak)
-        col = _mix(nt, st, col, (0.12, 0.12, 0.1))
+        col = _mix(nt, st, col, (0.16, 0.14, 0.1))
+
+    # rust on painted and bare metal: blotches, worst low down where water sits
+    rmask = None
+    if rust > 0:
+        blot = _ramp(nt, _noise(nt, obj, 6.0, 8, 0.7), 0.66 - 0.18 * rust, 0.74 - 0.18 * rust)
+        low = _math(nt, "ADD", 0.35, _math(nt, "SUBTRACT", 1.0, _ramp(nt, sep.outputs["Z"], 0.1, 1.2), clamp=True), clamp=True)
+        rmask = _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", blot, low), min(1.0, rust * 1.4))
+        rc = _mix(nt, _noise(nt, obj, 40.0, 3, 0.6), (0.2, 0.08, 0.03), (0.36, 0.16, 0.06))
+        col = _mix(nt, rmask, col, rc)
 
     # moss and lichen where the sky (and the rain) hits
     mmask = None
@@ -192,7 +202,7 @@ def weather(nt, b, col, rough, tier, sky_moss=True, moss_k=1.0, keep=None):
         fine = _noise(nt, obj, 60.0, 4, 0.6)
         mmask = _math(nt, "MULTIPLY", _math(nt, "MULTIPLY", up, clumps), moss)
         mcol = _mix(nt, fine, (0.06, 0.09, 0.025), (0.17, 0.21, 0.07))
-        lichen = _mix(nt, _ramp(nt, _noise(nt, obj, 25.0, 2, 0.5), 0.66, 0.72), mcol, (0.4, 0.41, 0.33))
+        lichen = _mix(nt, _ramp(nt, _noise(nt, obj, 25.0, 2, 0.5), 0.66, 0.72), mcol, (0.3, 0.31, 0.22))
         col = _mix(nt, mmask, col, lichen)
 
     nt.links.new(col, b.inputs["Base Color"])
@@ -200,6 +210,8 @@ def weather(nt, b, col, rough, tier, sky_moss=True, moss_k=1.0, keep=None):
     rough = _math(nt, "ADD", rough, rough_up, clamp=True)
     if mmask is not None:
         rough = _math(nt, "MAXIMUM", rough, _math(nt, "MULTIPLY", mmask, 0.95))
+    if rmask is not None:
+        rough = _math(nt, "MAXIMUM", rough, _math(nt, "MULTIPLY", rmask, 0.95))
     nt.links.new(rough, b.inputs["Roughness"])
 
 
@@ -277,6 +289,7 @@ def photo(slot, tier=0, tint=None, name=None, sky_moss=True, metal=0.0):
 
 # ------------------------------------------------------------------ retrofit
 NO_WEATHER = ("glass", "head", "tail", "lamp", "light", "bulb", "flame", "glow", "screen", "lens", "water", "ink")
+RUSTY = ("paint", "enamel", "iron", "pole", "rim", "can", "hub", "mb", "lmetal", "shelf", "frame")
 LIVING = ("leaf", "leaves", "needles", "core", "berry", "stem", "hay", "foliage", "grass", "hedge", "bush", "moss", "pumpkin")
 
 
@@ -311,8 +324,10 @@ def weather_material(m, tier, moss_k=1.0):
     rough = take("Roughness")
     keep = None
     if any(k in name for k in LIVING):
-        keep = {"fade": 0.0, "moss": 0.0, "streak": 0.0, "rough": 0.0}
-    weather(nt, b, col, rough, tier, True, moss_k, keep)
+        # plants stay alive and coloured: only a little dust
+        keep = {"fade": 0.0, "moss": 0.0, "streak": 0.0, "rough": 0.0, "grime": 0.08, "splash": 0.0}
+    rust_k = 1.0 if any(k in name for k in RUSTY) else 0.0
+    weather(nt, b, col, rough, tier, True, moss_k, keep, rust_k)
     m["weathered"] = tier
 
 
