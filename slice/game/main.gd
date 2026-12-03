@@ -144,19 +144,23 @@ func _shot_later(spec: String) -> void:
 			armed.arm(OS.get_environment("SHOT_ARM"))
 	if OS.has_environment("SHOT_POSE") and world != null:
 		# every person on screen mid-walk, or holding the blow of their strike (strike, or
-		# strikeN for frame N of it) or, having no strike, their second pose
+		# strikeN for frame N of it) or, having no strike, their second pose; "play" plays
+		# the strike as a fight does, and the shot is taken SHOT_AFTER seconds into it
 		var pose := OS.get_environment("SHOT_POSE")
 		for n in world.find_children("*", "Person", true, false):
 			var who: Person = n
 			if pose == "walk":
 				who.walking = true
+			elif pose == "play":
+				who.fidgets = false
+				who.strike()
 			else:
 				who.fidgets = false
 				if who.has_strike():
 					who.hold_strike(int(pose.trim_prefix("strike")) if pose.length() > 6 else -1)
 				else:
 					who.gesture(30.0, 4.0)
-		await get_tree().create_timer(0.75).timeout
+		await get_tree().create_timer(float(OS.get_environment("SHOT_AFTER")) if OS.has_environment("SHOT_AFTER") else 0.75).timeout
 	if OS.has_environment("HUB_TEST"):
 		await _hub_test()
 	if OS.has_environment("GESTURE_TEST") and world is Explore:
