@@ -1,0 +1,1248 @@
+{
+ "arlo": {
+  "idle": {
+   "ch": 256,
+   "cols": 6,
+   "cw": 128,
+   "file": "",
+   "first": 0,
+   "fx": 64,
+   "fy": 225,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 76,
+    "fx": 32,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "cans": {
+  "idle": {
+   "ch": 252,
+   "cols": 1,
+   "cw": 136,
+   "file": "",
+   "first": 0,
+   "fx": 68,
+   "fy": 223,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 86,
+    "fx": 40,
+    "fy": 28
+   }
+  },
+  "kind": "strike",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "strike": {
+   "ch": 284,
+   "cols": 6,
+   "cw": 320,
+   "file": "_strike",
+   "first": 0,
+   "fx": 160,
+   "fy": 234,
+   "hit": 3,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 104,
+    "fx": 51,
+    "fy": 28
+   }
+  },
+  "walk": {
+   "ch": 256,
+   "cols": 11,
+   "cw": 172,
+   "file": "_walk",
+   "first": 0,
+   "fx": 85,
+   "fy": 221,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 96,
+    "fx": 49,
+    "fy": 28
+   }
+  }
+ },
+ "child": {
+  "idle": {
+   "ch": 216,
+   "cols": 6,
+   "cw": 124,
+   "file": "",
+   "first": 0,
+   "fx": 60,
+   "fy": 193,
+   "n": 6,
+   "shadow": {
+    "ch": 58,
+    "cw": 72,
+    "fx": 29,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   "_body",
+   "_outfit"
+  ],
+  "rows": 8
+ },
+ "dell": {
+  "idle": {
+   "ch": 248,
+   "cols": 6,
+   "cw": 128,
+   "file": "",
+   "first": 0,
+   "fx": 64,
+   "fy": 226,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 68,
+    "fx": 27,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "driver": {
+  "idle": {
+   "ch": 236,
+   "cols": 6,
+   "cw": 108,
+   "file": "",
+   "first": 0,
+   "fx": 53,
+   "fy": 215,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 66,
+    "fx": 28,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "elder": {
+  "idle": {
+   "ch": 244,
+   "cols": 6,
+   "cw": 300,
+   "file": "",
+   "first": 0,
+   "fx": 150,
+   "fy": 210,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 102,
+    "fx": 52,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   "_body",
+   "_outfit"
+  ],
+  "rows": 8,
+  "strike": {
+   "ch": 344,
+   "cols": 6,
+   "cw": 392,
+   "file": "_strike",
+   "first": 0,
+   "fx": 195,
+   "fy": 312,
+   "hit": 3,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 92,
+    "fx": 43,
+    "fy": 28
+   }
+  },
+  "walk": {
+   "ch": 244,
+   "cols": 11,
+   "cw": 160,
+   "file": "_walk",
+   "first": 0,
+   "fx": 80,
+   "fy": 208,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 94,
+    "fx": 48,
+    "fy": 28
+   }
+  }
+ },
+ "hank": {
+  "idle": {
+   "ch": 252,
+   "cols": 6,
+   "cw": 120,
+   "file": "",
+   "first": 0,
+   "fx": 60,
+   "fy": 227,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 70,
+    "fx": 31,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "hero_f": {
+  "arms": {
+   "pistol": {
+    "carry": {
+     "ch": 120,
+     "cols": 12,
+     "cw": 148,
+     "file": "_pistol",
+     "fx": 73,
+     "fy": 167,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 240,
+     "cols": 6,
+     "cw": 188,
+     "file": "_strike_pistol",
+     "first": 0,
+     "fx": 94,
+     "fy": 211,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 84,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "rifle": {
+    "carry": {
+     "ch": 248,
+     "cols": 12,
+     "cw": 188,
+     "file": "_rifle",
+     "fx": 93,
+     "fy": 218,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 80,
+      "fx": 39,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 268,
+     "cols": 6,
+     "cw": 260,
+     "file": "_strike_rifle",
+     "first": 0,
+     "fx": 129,
+     "fy": 236,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 84,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "tool": {
+    "carry": {
+     "ch": 172,
+     "cols": 12,
+     "cw": 188,
+     "file": "_tool",
+     "fx": 93,
+     "fy": 200,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "ch": 308,
+     "cols": 6,
+     "cw": 360,
+     "file": "_strike_tool",
+     "first": 0,
+     "fx": 179,
+     "fy": 267,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 90,
+      "fx": 44,
+      "fy": 28
+     }
+    }
+   }
+  },
+  "idle": {
+   "ch": 228,
+   "cols": 12,
+   "cw": 140,
+   "file": "",
+   "first": 0,
+   "fx": 70,
+   "fy": 197,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 86,
+    "fx": 39,
+    "fy": 28
+   }
+  },
+  "kind": "walk",
+  "layers": [
+   "_body",
+   "_outfit",
+   "_item"
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 228,
+   "cols": 12,
+   "cw": 140,
+   "file": "",
+   "first": 1,
+   "fx": 70,
+   "fy": 197,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 86,
+    "fx": 39,
+    "fy": 28
+   }
+  }
+ },
+ "hero_m": {
+  "arms": {
+   "pistol": {
+    "carry": {
+     "ch": 140,
+     "cols": 12,
+     "cw": 168,
+     "file": "_pistol",
+     "fx": 83,
+     "fy": 187,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 268,
+     "cols": 6,
+     "cw": 212,
+     "file": "_strike_pistol",
+     "first": 0,
+     "fx": 105,
+     "fy": 237,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 80,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "rifle": {
+    "carry": {
+     "ch": 264,
+     "cols": 12,
+     "cw": 188,
+     "file": "_rifle",
+     "fx": 93,
+     "fy": 229,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 96,
+      "fx": 49,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 288,
+     "cols": 6,
+     "cw": 260,
+     "file": "_strike_rifle",
+     "first": 0,
+     "fx": 130,
+     "fy": 256,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 78,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "tool": {
+    "carry": {
+     "ch": 180,
+     "cols": 12,
+     "cw": 192,
+     "file": "_tool",
+     "fx": 96,
+     "fy": 215,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "ch": 332,
+     "cols": 6,
+     "cw": 372,
+     "file": "_strike_tool",
+     "first": 0,
+     "fx": 186,
+     "fy": 286,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 96,
+      "fx": 48,
+      "fy": 28
+     }
+    }
+   }
+  },
+  "idle": {
+   "ch": 252,
+   "cols": 12,
+   "cw": 168,
+   "file": "",
+   "first": 0,
+   "fx": 84,
+   "fy": 217,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 98,
+    "fx": 49,
+    "fy": 28
+   }
+  },
+  "kind": "walk",
+  "layers": [
+   "_body",
+   "_outfit",
+   "_item"
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 252,
+   "cols": 12,
+   "cw": 168,
+   "file": "",
+   "first": 1,
+   "fx": 84,
+   "fy": 217,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 98,
+    "fx": 49,
+    "fy": 28
+   }
+  }
+ },
+ "hero_n": {
+  "arms": {
+   "pistol": {
+    "carry": {
+     "ch": 128,
+     "cols": 12,
+     "cw": 156,
+     "file": "_pistol",
+     "fx": 77,
+     "fy": 174,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 252,
+     "cols": 6,
+     "cw": 200,
+     "file": "_strike_pistol",
+     "first": 0,
+     "fx": 99,
+     "fy": 221,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 84,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "rifle": {
+    "carry": {
+     "ch": 252,
+     "cols": 12,
+     "cw": 184,
+     "file": "_rifle",
+     "fx": 92,
+     "fy": 219,
+     "layers": [
+      "_body",
+      "_outfit",
+      "_item"
+     ],
+     "shadow": {
+      "ch": 56,
+      "cw": 86,
+      "fx": 44,
+      "fy": 28
+     }
+    },
+    "strike": {
+     "aim": 2,
+     "ch": 276,
+     "cols": 6,
+     "cw": 260,
+     "file": "_strike_rifle",
+     "first": 0,
+     "fx": 129,
+     "fy": 244,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 82,
+      "fx": 38,
+      "fy": 28
+     }
+    }
+   },
+   "tool": {
+    "carry": {
+     "ch": 176,
+     "cols": 12,
+     "cw": 188,
+     "file": "_tool",
+     "fx": 93,
+     "fy": 205,
+     "layers": [
+      "_item"
+     ]
+    },
+    "strike": {
+     "ch": 320,
+     "cols": 6,
+     "cw": 364,
+     "file": "_strike_tool",
+     "first": 0,
+     "fx": 182,
+     "fy": 274,
+     "hit": 3,
+     "n": 6,
+     "shadow": {
+      "ch": 56,
+      "cw": 92,
+      "fx": 45,
+      "fy": 28
+     }
+    }
+   }
+  },
+  "idle": {
+   "ch": 240,
+   "cols": 12,
+   "cw": 152,
+   "file": "",
+   "first": 0,
+   "fx": 75,
+   "fy": 206,
+   "n": 1,
+   "shadow": {
+    "ch": 58,
+    "cw": 92,
+    "fx": 44,
+    "fy": 28
+   }
+  },
+  "kind": "walk",
+  "layers": [
+   "_body",
+   "_outfit",
+   "_item"
+  ],
+  "rows": 8,
+  "walk": {
+   "ch": 240,
+   "cols": 12,
+   "cw": 152,
+   "file": "",
+   "first": 1,
+   "fx": 75,
+   "fy": 206,
+   "n": 11,
+   "shadow": {
+    "ch": 58,
+    "cw": 92,
+    "fx": 44,
+    "fy": 28
+   }
+  }
+ },
+ "hollis": {
+  "idle": {
+   "ch": 276,
+   "cols": 6,
+   "cw": 176,
+   "file": "",
+   "first": 0,
+   "fx": 88,
+   "fy": 243,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 82,
+    "fx": 35,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "inez": {
+  "idle": {
+   "ch": 220,
+   "cols": 6,
+   "cw": 112,
+   "file": "",
+   "first": 0,
+   "fx": 55,
+   "fy": 197,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 70,
+    "fx": 29,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "kid": {
+  "idle": {
+   "ch": 212,
+   "cols": 1,
+   "cw": 84,
+   "file": "",
+   "first": 0,
+   "fx": 41,
+   "fy": 190,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 68,
+    "fx": 29,
+    "fy": 28
+   }
+  },
+  "kind": "strike",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "strike": {
+   "ch": 228,
+   "cols": 6,
+   "cw": 240,
+   "file": "_strike",
+   "first": 0,
+   "fx": 119,
+   "fy": 192,
+   "hit": 3,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 98,
+    "fx": 44,
+    "fy": 28
+   }
+  },
+  "walk": {
+   "ch": 220,
+   "cols": 11,
+   "cw": 144,
+   "file": "_walk",
+   "first": 0,
+   "fx": 71,
+   "fy": 188,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 80,
+    "fx": 40,
+    "fy": 28
+   }
+  }
+ },
+ "knife": {
+  "idle": {
+   "ch": 264,
+   "cols": 1,
+   "cw": 152,
+   "file": "",
+   "first": 0,
+   "fx": 75,
+   "fy": 231,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 92,
+    "fx": 44,
+    "fy": 28
+   }
+  },
+  "kind": "strike",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "strike": {
+   "ch": 292,
+   "cols": 6,
+   "cw": 352,
+   "file": "_strike",
+   "first": 0,
+   "fx": 175,
+   "fy": 234,
+   "hit": 3,
+   "n": 6,
+   "shadow": {
+    "ch": 58,
+    "cw": 106,
+    "fx": 52,
+    "fy": 28
+   }
+  },
+  "walk": {
+   "ch": 264,
+   "cols": 11,
+   "cw": 176,
+   "file": "_walk",
+   "first": 0,
+   "fx": 87,
+   "fy": 228,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 98,
+    "fx": 49,
+    "fy": 28
+   }
+  }
+ },
+ "lookout": {
+  "idle": {
+   "ch": 248,
+   "cols": 1,
+   "cw": 116,
+   "file": "",
+   "first": 0,
+   "fx": 57,
+   "fy": 219,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 82,
+    "fx": 38,
+    "fy": 28
+   }
+  },
+  "kind": "strike",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "strike": {
+   "ch": 284,
+   "cols": 6,
+   "cw": 316,
+   "file": "_strike",
+   "first": 0,
+   "fx": 157,
+   "fy": 231,
+   "hit": 3,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 106,
+    "fx": 52,
+    "fy": 28
+   }
+  },
+  "walk": {
+   "ch": 252,
+   "cols": 11,
+   "cw": 156,
+   "file": "_walk",
+   "first": 0,
+   "fx": 78,
+   "fy": 218,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 88,
+    "fx": 44,
+    "fy": 28
+   }
+  }
+ },
+ "partner": {
+  "idle": {
+   "ch": 216,
+   "cols": 6,
+   "cw": 112,
+   "file": "",
+   "first": 0,
+   "fx": 56,
+   "fy": 194,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 70,
+    "fx": 29,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   "_body",
+   "_outfit"
+  ],
+  "rows": 8,
+  "strike": {
+   "ch": 240,
+   "cols": 6,
+   "cw": 220,
+   "file": "_strike",
+   "first": 0,
+   "fx": 110,
+   "fy": 204,
+   "hit": 3,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 86,
+    "fx": 40,
+    "fy": 28
+   }
+  },
+  "walk": {
+   "ch": 228,
+   "cols": 11,
+   "cw": 140,
+   "file": "_walk",
+   "first": 0,
+   "fx": 70,
+   "fy": 196,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 86,
+    "fx": 39,
+    "fy": 28
+   }
+  }
+ },
+ "phone": {
+  "idle": {
+   "ch": 252,
+   "cols": 6,
+   "cw": 124,
+   "file": "",
+   "first": 0,
+   "fx": 61,
+   "fy": 230,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 70,
+    "fx": 29,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "prybar": {
+  "idle": {
+   "ch": 260,
+   "cols": 1,
+   "cw": 136,
+   "file": "",
+   "first": 0,
+   "fx": 68,
+   "fy": 229,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 84,
+    "fx": 39,
+    "fy": 28
+   }
+  },
+  "kind": "strike",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "strike": {
+   "ch": 364,
+   "cols": 6,
+   "cw": 392,
+   "file": "_strike",
+   "first": 0,
+   "fx": 195,
+   "fy": 321,
+   "hit": 3,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 104,
+    "fx": 51,
+    "fy": 28
+   }
+  },
+  "walk": {
+   "ch": 264,
+   "cols": 11,
+   "cw": 176,
+   "file": "_walk",
+   "first": 0,
+   "fx": 87,
+   "fy": 225,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 98,
+    "fx": 49,
+    "fy": 28
+   }
+  }
+ },
+ "ruth": {
+  "idle": {
+   "ch": 208,
+   "cols": 6,
+   "cw": 100,
+   "file": "",
+   "first": 0,
+   "fx": 49,
+   "fy": 185,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 68,
+    "fx": 27,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "siphon": {
+  "idle": {
+   "ch": 256,
+   "cols": 1,
+   "cw": 132,
+   "file": "",
+   "first": 0,
+   "fx": 65,
+   "fy": 224,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 80,
+    "fx": 39,
+    "fy": 28
+   }
+  },
+  "kind": "strike",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "strike": {
+   "ch": 264,
+   "cols": 6,
+   "cw": 232,
+   "file": "_strike",
+   "first": 0,
+   "fx": 115,
+   "fy": 232,
+   "hit": 3,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 94,
+    "fx": 44,
+    "fy": 28
+   }
+  },
+  "walk": {
+   "ch": 256,
+   "cols": 11,
+   "cw": 168,
+   "file": "_walk",
+   "first": 0,
+   "fx": 83,
+   "fy": 221,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 94,
+    "fx": 48,
+    "fy": 28
+   }
+  }
+ },
+ "target": {
+  "idle": {
+   "ch": 204,
+   "cols": 1,
+   "cw": 84,
+   "file": "",
+   "first": 0,
+   "fx": 41,
+   "fy": 184,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 70,
+    "fx": 31,
+    "fy": 28
+   }
+  },
+  "kind": "static",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "teen": {
+  "idle": {
+   "ch": 216,
+   "cols": 6,
+   "cw": 104,
+   "file": "",
+   "first": 0,
+   "fx": 52,
+   "fy": 192,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 70,
+    "fx": 29,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   "_body",
+   "_outfit"
+  ],
+  "rows": 8,
+  "strike": {
+   "ch": 240,
+   "cols": 6,
+   "cw": 240,
+   "file": "_strike",
+   "first": 0,
+   "fx": 119,
+   "fy": 203,
+   "hit": 3,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 90,
+    "fx": 44,
+    "fy": 28
+   }
+  },
+  "walk": {
+   "ch": 224,
+   "cols": 11,
+   "cw": 144,
+   "file": "_walk",
+   "first": 0,
+   "fx": 71,
+   "fy": 195,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 80,
+    "fx": 38,
+    "fy": 28
+   }
+  }
+ },
+ "teo": {
+  "idle": {
+   "ch": 248,
+   "cols": 6,
+   "cw": 148,
+   "file": "",
+   "first": 0,
+   "fx": 73,
+   "fy": 221,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 76,
+    "fx": 31,
+    "fy": 28
+   }
+  },
+  "kind": "fidget",
+  "layers": [
+   ""
+  ],
+  "rows": 8
+ },
+ "thief": {
+  "idle": {
+   "ch": 248,
+   "cols": 1,
+   "cw": 120,
+   "file": "",
+   "first": 0,
+   "fx": 60,
+   "fy": 219,
+   "n": 1,
+   "shadow": {
+    "ch": 56,
+    "cw": 82,
+    "fx": 39,
+    "fy": 28
+   }
+  },
+  "kind": "strike",
+  "layers": [
+   ""
+  ],
+  "rows": 8,
+  "strike": {
+   "ch": 308,
+   "cols": 6,
+   "cw": 368,
+   "file": "_strike",
+   "first": 0,
+   "fx": 183,
+   "fy": 269,
+   "hit": 3,
+   "n": 6,
+   "shadow": {
+    "ch": 56,
+    "cw": 102,
+    "fx": 50,
+    "fy": 28
+   }
+  },
+  "walk": {
+   "ch": 252,
+   "cols": 11,
+   "cw": 164,
+   "file": "_walk",
+   "first": 0,
+   "fx": 81,
+   "fy": 218,
+   "n": 11,
+   "shadow": {
+    "ch": 56,
+    "cw": 92,
+    "fx": 48,
+    "fy": 28
+   }
+  }
+ }
+}

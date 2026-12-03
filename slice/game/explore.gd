@@ -31,7 +31,7 @@ var night_mod: CanvasModulate
 var sight_light: PointLight2D
 var astar := AStarGrid2D.new()
 var size := Vector2i(30, 30)
-var hero: Node2D
+var hero: Person
 var hero_cell := Vector2i.ZERO
 var path: Array[Vector2i] = []
 var preview_cell := Vector2i(-1, -1)
@@ -137,7 +137,7 @@ func setup(state: GameState, map_id: String, variant_id: String, override: Dicti
 	_paint_ground()
 	_place_buildings()
 	hero_cell = Vector2i(int(variant["spawn"][0]), int(variant["spawn"][1]))
-	hero = _person("layer_body", hero_cell, s.members["hero"], true)
+	hero = _person(Person.hero_look(s.members["hero"]), hero_cell, s.members["hero"])
 	_place_targets()
 	lit = Devices.working_count(s, "led_lantern") > 0 or Devices.working_count(s, "oil_lantern") > 0
 	sight_light = PointLight2D.new()
@@ -292,22 +292,12 @@ func _small_prop(kind: String, c: Vector2i, rng: RandomNumberGenerator) -> Sprit
 	return _prop(Rect2(slot % 8 * 256, 1024 + slot / 8 * 256, 256, 256), Vector2(0, -112), cell_pos(c))
 
 
-func _person(look: String, c: Vector2i, member: Dictionary, layered: bool, scale_v: float = 1.0) -> Node2D:
-	var n := Node2D.new()
+## A character from the people sheets. Family looks are layered and take their
+## skin tone from the member's heritage preset.
+func _person(look: String, c: Vector2i, member: Dictionary) -> Person:
+	var tone: Array = [] if member.is_empty() else Heritage.tone(int(member.get("heritage", 0)))
+	var n := Person.make(look, 2, tone)
 	n.position = cell_pos(c)
-	n.scale = Vector2.ONE * scale_v
-	var names: Array = ["layer_body", "layer_outfit", "layer_item"] if layered else [look]
-	for tn in names:
-		var sp := Sprite2D.new()
-		sp.texture = Gfx.canvas_tex(tn)
-		sp.hframes = 12
-		sp.vframes = 8
-		sp.offset = Vector2(0, -70)
-		sp.frame = 2 * 12
-		if tn == "layer_body":
-			var tone := Heritage.tone(int(member.get("heritage", 0)))
-			sp.material = Gfx.skin_material(tone[0], tone[1])
-		n.add_child(sp)
 	sorted.add_child(n)
 	return n
 
@@ -321,7 +311,7 @@ func _place_targets() -> void:
 			continue
 		var c := Vector2i(int(npc["cell"][0]), int(npc["cell"][1]))
 		var member: Dictionary = s.members.get(npc.get("role", ""), {})
-		var node := _person(npc["look"], c, member, false, float(npc.get("scale", 1.0)))
+		var node := _person(npc["look"], c, member)
 		astar.set_point_solid(c)
 		targets.append({"kind": "npc", "data": npc, "cell": c, "node": node})
 	for ob in variant.get("objects", []):
@@ -545,17 +535,17 @@ func _walk(p: Array, then: Dictionary = {}) -> void:
 		tw.tween_callback(_step_done.bind(c))
 	tw.tween_callback(func() -> void:
 		busy = false
+		_hero_frame(false)
 		if not then.is_empty():
 			_arrive(then))
 
 
 func _face(c: Vector2i) -> void:
-	var v := cell_pos(c) - hero.position
-	var a := atan2(v.y * 2.0, v.x)
-	var f := posmod(int(round(a / (PI / 4.0))), 8)
-	for sp in hero.get_children():
-		if sp is Sprite2D:
-			sp.frame = f * 12 + int(anim_t) % 12
+	hero.face_toward(cell_pos(c) - hero.position)
+
+
+func _hero_frame(walking: bool) -> void:
+	hero.walking = walking
 
 
 func _step_done(c: Vector2i) -> void:
@@ -578,6 +568,15 @@ func _arrive(t: Dictionary) -> void:
 func _process(delta: float) -> void:
 	anim_t = fmod(anim_t + delta * 12.0, 12.0)
 	if hero != null:
+		hero.walking = busy
+		# neighbours turn to whoever walks up to them, and look back out when left alone
+		for tg in targets:
+			if tg["kind"] == "npc" and tg["node"] is Person:
+				var d: Vector2i = tg["cell"] - hero_cell
+				if maxi(absi(d.x), absi(d.y)) <= 3:
+					tg["node"].face_toward(hero.position - tg["node"].position)
+				elif tg["node"].facing != 2:
+					tg["node"].face(2)
 		if follow:
 			camera.position = camera.position.lerp(hero.position, minf(1.0, delta * 6.0))
 		var pts: Array = [hero.position + Vector2(0, -60)]

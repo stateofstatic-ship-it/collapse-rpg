@@ -44,6 +44,92 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   (2048 x 784, about 1.5 MB as ASTC). Mailboxes, bins, lamps and the like turn to
   face the nearest road. Each prop's ground shadow is baked separately at half size
   and drawn under people and buildings, so a tree never darkens a roof behind it.
+  People are 3D renders of real human meshes: `python3 -I tools/render_people.py [samples] [look ...]`
+  builds each of the 24 looks from MakeHuman's open base mesh (morphed per person for
+  age, build and face), its clothes, hair and skeleton, then poses and renders it.
+  The MakeHuman files are read as data only (`tools/mh.py` parses the .obj, .target,
+  .mhclo, rig and .bvh files; `tools/mhbuild.py` skins and poses with numpy; none of
+  their code runs) and are not in this repo: check out makehumancommunity/makehuman,
+  makehumancommunity/mpfb2 and dmaugis/makehuman-py3-assets under one folder and
+  point `MH_ROOT` at it. Only the renders ship. MakeHuman's licence releases its
+  assets as CC0 and claims nothing over renders; the clothes, hair and poses here came
+  from the dmaugis mirror, whose files still carry 2016 AGPL headers, so confirm they
+  match the current CC0 packs before a store release. Skin, cloth and hair are
+  procedural materials; lips, lids, nails and eyes use MakeHuman's own masks.
+  Every named neighbour is their own person (Ruth's oxygen line and card box, Arlo's
+  mug, Teo's coax and tool belt, Inez's handheld, Hank's straw hat, Dell's cap,
+  Hollis's shop apron) and so is everyone you can end up fighting. A neighbour has a
+  standing pose and a second one, six frames from the first to the second (a gesture).
+  Someone you fight has a stance and their own six-frame attack, posed frame by frame
+  and played once: a lunge and slash for the knives, an overhead bar, a two-handed pry
+  bar, a wild punch, a pistol coming up. `people.json` names the frame the blow lands
+  on, and the fight times the damage number to it. The hero (three builds, picked by the gender
+  on the family screen) and anyone who moves in a fight also have an 11-frame walk
+  from MakeHuman's motion-captured cycle. Sheets are 8 facings by those columns at
+  twice screen size, trimmed per look (`assets/people/people.json` holds each
+  look's cell size, foot point, layers and animations; `game/person.gd` draws them).
+  Whatever someone holds is built in the frame of their closed fist with the fingers
+  wrapped to its size, and before a frame renders any hand, forearm or held thing that
+  ended up inside a body, clothes or a prop is moved back out along the surface.
+  `render_people.py check` runs that over every frame and lists anything left in. It
+  also follows the bone of each upper arm and forearm and lists an arm that passes
+  through the body, through the other arm or through something carried (`CHECK_LIMBS=1`
+  lists the lesser overlaps too). It measures how far each forearm is turned against
+  its own elbow hinge as well (0 thumb up, -90 palm to the biceps, +90 palm away) and
+  flags one turned past 100 degrees, which no forearm does; a posed key that asks for
+  more is let off by swinging its elbow round (`ease_elbow`). It must end
+  "0 left in, 0 arms through, 0 forearms over-turned".
+  A forearm's turn is spread along its length when the mesh is skinned
+  (`mhbuild.Human.skinned`): blended between two bones, a turned forearm collapsed to
+  under half its width at the cuff.
+  `hands` renders close-ups of each hand, which is where a badly held thing shows.
+  The family are layered (skin, outfit, item) so the family screen can tint skin.
+  The hero and the family fight too. The hero's attack follows the weapon the rules put
+  in their hands (`Person.arm`): a Micro 9 fired two-handed, a scoped bolt-action
+  hunting rifle carried at port arms and mounted with the eye behind the scope, or the
+  pry bar brought over the shoulder. The rifle has a one-piece sporter stock, which has
+  no grip standing under it: the hand closes round the wrist of the stock behind the
+  bolt with the wood lying aslant across the palm, the left elbow hangs under the rifle
+  with the fore-end in the cup of that hand, the right elbow sits about level when it is
+  mounted, the butt is
+  pulled into the shoulder (it may sink 3 cm into a coat, `h.soft`) and the neck leans
+  until the eye is behind the scope with the cheek beside the comb (`cheek`). A handgun or a bar while standing and walking is
+  one more item sheet over the unarmed hero (those frames are posed identically); the
+  rifle takes both hands, so it has its own. The partner throws a straight right from
+  a guard, the teen swings the hand that is not holding the phone, and the elder brings
+  the cane down. A blow thrown by hand comes from the ground up (`footing`, in `jab`,
+  `swing_fist`, `chop`, `cane_blow`, the foes' knife `slash` and the two-handed bar
+  `smash`): it is wound up in a staggered stance with the
+  weight on the rear foot and the hips and shoulders turned away; the foot opposite the
+  striking hand strides in; the hips open first and the shoulders are dragged round
+  after them; the rear foot turns on its ball with the heel up as the blow lands, and
+  each knee points where its foot points. `footing` takes the pelvis (where its middle
+  is, how far it has turned) and, for each foot, where its ball stands, how far the toes
+  are turned out and how high the heel is; the game holds the wound-up frame a moment so
+  it reads. The Micro 9 is black and drawn a
+  quarter longer and taller than life, because at true size it is ten pixels of sprite.
+  Something held in both hands is taken out of the body as a whole by
+  its own pose, so the second hand never leaves it. `people.json` lists the hero's
+  weapons under `arms`. `python3 tools/people_preview.py assets/people <out dir> family`
+  draws the review GIFs in `docs/art-people/` from the packed sheets, picking sheets
+  the way `Person` does.
+  Ground shadows are split into their own half-size sheets and normal maps are half
+  size too, which keeps the sheets small without touching the colour detail.
+  Colour and normal sheets are atlases: a compressed texture costs the same per pixel
+  empty or full, and most of a grid cell is empty, so `pack` cuts each frame to what is
+  drawn in it and lays the pieces close (`atlas_pack`). `assets/people/atlas.json` lists,
+  per sheet, six numbers a frame (x, y, w, h in the atlas, then where that corner was in
+  its grid cell); `Person` draws a listed sheet by those regions and anything not listed
+  as a plain grid. No pixel of a frame changes. `render_people.py atlas` converts grid
+  sheets in place, and `PEOPLE_GRID=1` makes `pack` write plain grids.
+  `render_people.py faces` renders the dialogue-box faces (512 x 600 close-ups), `lineup` and `portraits`
+  make review images, `info` prints each look's height and frame fit, and `pack`
+  re-packs from the cache (`tools/.people_cache`, not in git). A full render is about
+  an hour at 48 samples as four single-threaded processes
+  (`PEOPLE_THREADS=1 PEOPLE_RESUME=1 PEOPLE_NOPACK=1`, then one `pack`).
+  `PEOPLE_COLS=17,18,...` renders only those columns (an attack that changed, say), and
+  `pack` leaves alone any sheet whose frames are not all in the cache. After packing, set `mipmaps/generate=true` in
+  `assets/people/*.png.import` and run `godot --headless --import --path .` again.
   The old gray-box sheet (`tools/make_suburb.py`, assets/suburb.png) is only a
   fallback for kinds with no render and is left out of exports. The
   layout and every door and task spot come from `tools/make_content.py`, which

@@ -49,7 +49,7 @@ func _init(state: GameState, encounter_id: String) -> void:
 	for role in _party_roles():
 		var m: Dictionary = s.members[role]
 		var cell := Vector2i(int(pc[i][0]), int(pc[i][1]))
-		units.append({"id": role, "name": m["name"], "team": "party", "role": role, "look": "layer_body" if role == "hero" else _look(role),
+		units.append({"id": role, "name": m["name"], "team": "party", "role": role, "look": _look(role),
 			"cell": cell, "hp": s.hp_max(role) if int(m.get("hp", 0)) <= 0 else int(m["hp"]), "hp_max": s.hp_max(role),
 			"ap": 0, "ap_max": s.ap_max(role), "fire": s.skill(role, "firearms"), "melee": s.skill(role, "close_quarters"),
 			"weapon": _party_weapon(role), "sinew": s.attr(role, "sinew"), "reflex": s.attr(role, "reflex"),
@@ -57,7 +57,7 @@ func _init(state: GameState, encounter_id: String) -> void:
 		i += 1
 	var k := 0
 	for e in enc["enemies"]:
-		units.append({"id": "foe%d" % k, "name": e["name"], "team": "foe", "role": "", "look": e.get("look", "char_raider"),
+		units.append({"id": "foe%d" % k, "name": e["name"], "team": "foe", "role": "", "look": e.get("look", "knife"),
 			"cell": Vector2i(int(e["cell"][0]), int(e["cell"][1])), "hp": int(e["hp"]), "hp_max": int(e["hp"]),
 			"ap": 0, "ap_max": int(e["ap"]), "fire": int(e["skill"]), "melee": int(e["skill"]), "weapon": e["weapon"],
 			"sinew": 4, "reflex": 4, "init": int(e.get("init", 10)), "state": "ok", "bleed": 3, "leader": bool(e.get("leader", false)),
@@ -80,8 +80,12 @@ func _party_roles() -> Array:
 	return out
 
 
+## People sheet for a family member (tools/render_people.py): one per role, and the
+## hero's follows the gender picked on the family screen.
 func _look(role: String) -> String:
-	return {"partner": "char_medic", "teen": "char_civilian", "elder": "char_elder"}.get(role, "char_survivor")
+	if role == "hero":
+		return {"she": "hero_f", "he": "hero_m"}.get(String(s.members["hero"].get("pronoun_key", "they")), "hero_n")
+	return role
 
 
 func is_practice() -> bool:

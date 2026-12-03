@@ -43,7 +43,7 @@
     {
      "id": "dell",
      "name": "Dell Ranta",
-     "look": "char_elder",
+     "look": "dell",
      "cell": [
       16,
       16
@@ -53,7 +53,7 @@
     {
      "id": "hollis",
      "name": "Hollis",
-     "look": "char_trader",
+     "look": "hollis",
      "cell": [
       20,
       6
@@ -63,7 +63,7 @@
     {
      "id": "rafael",
      "name": "A trapped driver",
-     "look": "char_civilian",
+     "look": "driver",
      "cell": [
       25,
       12
@@ -73,7 +73,7 @@
     {
      "id": "woman",
      "name": "A woman with a phone",
-     "look": "char_survivor",
+     "look": "phone",
      "cell": [
       10,
       13

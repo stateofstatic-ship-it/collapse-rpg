@@ -62,7 +62,7 @@
   "enemies": [
    {
     "name": "Paper target, close",
-    "look": "char_civilian",
+    "look": "target",
     "cell": [
      5,
      5
@@ -77,7 +77,7 @@
    },
    {
     "name": "Target behind sandbags",
-    "look": "char_civilian",
+    "look": "target",
     "cell": [
      7,
      3
@@ -92,7 +92,7 @@
    },
    {
     "name": "Target behind the wall",
-    "look": "char_civilian",
+    "look": "target",
     "cell": [
      3,
      2
@@ -218,7 +218,7 @@
   "enemies": [
    {
     "name": "Siphon man",
-    "look": "char_raider",
+    "look": "siphon",
     "cell": [
      9,
      4
@@ -235,7 +235,7 @@
    },
    {
     "name": "Can carrier",
-    "look": "char_worker",
+    "look": "cans",
     "cell": [
      11,
      5
@@ -366,7 +366,7 @@
   "enemies": [
    {
     "name": "Man with a knife",
-    "look": "char_raider",
+    "look": "knife",
     "cell": [
      7,
      3
@@ -383,7 +383,7 @@
    },
    {
     "name": "Man with a pry bar",
-    "look": "char_worker",
+    "look": "prybar",
     "cell": [
      8,
      4
@@ -399,7 +399,7 @@
    },
    {
     "name": "Hungry kid",
-    "look": "char_civilian",
+    "look": "kid",
     "cell": [
      6,
      2
@@ -503,6 +503,10 @@
    [
     1,
     8
+   ],
+   [
+    2,
+    9
    ]
   ],
   "allies": [
@@ -513,7 +517,7 @@
   "enemies": [
    {
     "name": "Thief with a bar",
-    "look": "char_raider",
+    "look": "thief",
     "cell": [
      8,
      2
@@ -529,7 +533,7 @@
    },
    {
     "name": "Lookout",
-    "look": "char_worker",
+    "look": "lookout",
     "cell": [
      10,
      3

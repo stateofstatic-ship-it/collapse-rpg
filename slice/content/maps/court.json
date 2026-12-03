@@ -291,7 +291,7 @@
     {
      "id": "arlo",
      "name": "Arlo Dunmore",
-     "look": "char_trader",
+     "look": "arlo",
      "cell": [
       16,
       9
@@ -302,7 +302,7 @@
     {
      "id": "ruth",
      "name": "Ruth Pellow",
-     "look": "char_elder",
+     "look": "ruth",
      "cell": [
       12,
       10
@@ -313,7 +313,7 @@
     {
      "id": "teo",
      "name": "Teo Lisk",
-     "look": "char_survivor",
+     "look": "teo",
      "cell": [
       19,
       11
@@ -324,7 +324,7 @@
     {
      "id": "partner",
      "name": "{partner.name}",
-     "look": "char_medic",
+     "look": "partner",
      "cell": [
       14,
       14
@@ -335,7 +335,7 @@
     {
      "id": "teen",
      "name": "{teen.name}",
-     "look": "char_civilian",
+     "look": "teen",
      "cell": [
       17,
       13
@@ -346,13 +346,12 @@
     {
      "id": "child",
      "name": "{child.name}",
-     "look": "char_civilian",
+     "look": "child",
      "cell": [
       15,
       15
      ],
      "role": "child",
-     "scale": 0.75,
      "line": "\"Can {dog.name} have a hot dog?\""
     }
    ],
@@ -387,7 +386,7 @@
     {
      "id": "ruth1",
      "name": "Ruth Pellow",
-     "look": "char_elder",
+     "look": "ruth",
      "cell": [
       11,
       9
@@ -397,7 +396,7 @@
     {
      "id": "hank",
      "name": "Hank Achterberg",
-     "look": "char_worker",
+     "look": "hank",
      "cell": [
       9,
       15
