@@ -8,10 +8,23 @@ const WEAPONS := {
 	"fists": {"name": "Fists", "bonus": 45, "dmg": 1, "sinew": true, "range": 1, "lethal": false},
 	"knife": {"name": "Knife", "bonus": 45, "dmg": 4, "sinew": true, "range": 1, "lethal": true},
 	"tool": {"name": "Pry bar", "bonus": 40, "dmg": 6, "sinew": true, "range": 1, "lethal": true},
+	"bat": {"name": "Aluminum bat", "bonus": 42, "dmg": 5, "sinew": true, "range": 1, "lethal": true},
+	"pistol22": {"name": ".22 pistol", "bonus": 30, "dmg": 6, "sinew": false, "range": 8, "lethal": true},
 	"pistol": {"name": "Pistol", "bonus": 25, "dmg": 12, "sinew": false, "range": 10, "lethal": true},
+	"revolver": {"name": ".357 revolver", "bonus": 22, "dmg": 16, "sinew": false, "range": 10, "lethal": true},
+	"carbine": {"name": "ZPAP85", "bonus": 32, "dmg": 16, "sinew": false, "range": 20, "lethal": true},
 	"shotgun": {"name": "Shotgun", "bonus": 40, "dmg": 20, "sinew": false, "range": 6, "lethal": true},
 	"rifle": {"name": "Rifle", "bonus": 35, "dmg": 18, "sinew": false, "range": 30, "lethal": true},
+	# quiet: no powder. It spends no rounds and a shot does not raise Profile.
+	"crossbow": {"name": "Crossbow", "bonus": 32, "dmg": 14, "sinew": false, "range": 14, "lethal": true, "quiet": true},
+	"bow": {"name": "Compound bow", "bonus": 26, "dmg": 12, "sinew": false, "range": 12, "lethal": true, "quiet": true},
 }
+## The numbers of bat, pistol22, revolver, carbine, crossbow and bow are placeholders (hypothesis), set between the
+## entries that were here before them: nothing has been played against them yet.
+## What the hero reaches for first when several weapons are to hand, best first. The first three keep the order the
+## slice had (rifle, then pistol, then the pry bar).
+const HERO_ORDER := ["rifle", "carbine", "shotgun", "crossbow", "revolver", "pistol", "bow", "pistol22", "bat", "tool"]
+const SWITCH_AP := 1
 const QUICK_AP := 3
 const AIMED_AP := 5
 const MELEE_AP := 2
@@ -28,6 +41,7 @@ var outcome := ""
 var parley_offered := false
 var breath_used: Dictionary = {}
 var events: Array = []
+var plate_used := false       # the hero's plates have taken this fight's first solid shot
 var astar := AStarGrid2D.new()
 var night := false
 
@@ -93,15 +107,83 @@ func is_practice() -> bool:
 
 
 func _party_weapon(role: String) -> String:
-	if role == "hero" and enc.has("loan_weapon"):
-		return String(enc["loan_weapon"])
 	if role != "hero":
 		return "tool" if role == "elder" else "fists"
-	if Devices.working_count(s, "rifle") > 0 and s.led("rounds") > 0:
-		return "rifle"
-	if Devices.working_count(s, "pistol") > 0 and s.led("rounds") > 0:
-		return "pistol"
-	return "tool"
+	return String(hero_arms()[0])
+
+
+## Does this weapon fire a round from the ledger each time it is used?
+static func uses_rounds(w: String) -> bool:
+	var d: Dictionary = WEAPONS[w]
+	return int(d["range"]) > 1 and not bool(d.get("quiet", false))
+
+
+## Is a working one of these in the house, the locker or a vehicle? An item is this weapon
+## when its "weapon" field names it (content/items.json), or its id does.
+func _owns(w: String) -> bool:
+	if Devices.working_count(s, w) > 0:
+		return true
+	var items_db: Dictionary = Rules.db("items")["items"]
+	for id in items_db:
+		if String(items_db[id].get("weapon", "")) == w and Devices.working_count(s, id) > 0:
+			return true
+	return false
+
+
+## The weapons the hero can have in hand in this fight, the one they reach for first at the
+## front: what an encounter lends, then what they own, guns only while there are rounds.
+## The pry bar is always there. A practice range lends every one of them.
+func hero_arms() -> Array:
+	var out: Array = []
+	if enc.has("loan_weapon"):
+		out.append(String(enc["loan_weapon"]))
+	for w in HERO_ORDER:
+		if w in out:
+			continue
+		if is_practice() or w == "tool" or (_owns(w) and (not uses_rounds(w) or s.led("rounds") > 0)):
+			out.append(w)
+	return out
+
+
+func _switch_cost() -> int:
+	return 0 if is_practice() else SWITCH_AP
+
+
+func can_switch() -> bool:
+	if outcome != "":
+		return false
+	var u := active()
+	return u["team"] == "party" and u["role"] == "hero" and int(u["ap"]) >= _switch_cost() and hero_arms().size() > 1
+
+
+## What switch_weapon() with nothing named would put in the hero's hands: the next of hero_arms().
+func next_weapon() -> String:
+	var arms := hero_arms()
+	return String(arms[(arms.find(active()["weapon"]) + 1) % arms.size()])
+
+
+## The hero changes what is in their hands: to `to`, or with nothing named to the next of hero_arms().
+func switch_weapon(to: String = "") -> bool:
+	if not can_switch():
+		return false
+	var u := active()
+	var w := to if to != "" else next_weapon()
+	if not (w in hero_arms()) or w == String(u["weapon"]):
+		return false
+	u["ap"] = int(u["ap"]) - _switch_cost()
+	_take_up(u, w)
+	return true
+
+
+func _take_up(u: Dictionary, w: String) -> void:
+	u["weapon"] = w
+	events.append({"type": "weapon", "unit": u["id"], "weapon": w})
+	_say("%s: %s in hand." % [u["name"], WEAPONS[w]["name"]])
+
+
+## Is this unit holding a gun with nothing left to fire? (Foes and the range never run dry.)
+func _dry(u: Dictionary) -> bool:
+	return u["team"] == "party" and not is_practice() and uses_rounds(String(u["weapon"])) and s.led("rounds") <= 0
 
 
 func unit(id: String) -> Dictionary:
@@ -199,6 +281,8 @@ func can_attack(tgt: Dictionary, aimed: bool) -> bool:
 	var u := active()
 	if tgt.is_empty() or tgt["team"] == u["team"] or tgt["state"] != "ok":
 		return false
+	if _dry(u):
+		return false
 	var cost := _attack_cost(u, aimed)
 	return int(u["ap"]) >= cost and hit_chance(u, tgt, aimed) > 0
 
@@ -216,7 +300,7 @@ func attack(target_id: String, aimed: bool) -> bool:
 		return false
 	u["ap"] = int(u["ap"]) - _attack_cost(u, aimed)
 	var ranged := int(WEAPONS[u["weapon"]]["range"]) > 1
-	if ranged and u["team"] == "party" and not is_practice():
+	if uses_rounds(String(u["weapon"])) and u["team"] == "party" and not is_practice():
 		s.add_led("rounds", -1)
 		s.profile = mini(100, s.profile + 2 if not s.flag("shot_profiled") else s.profile)
 		s.set_flag("shot_profiled")
@@ -224,6 +308,12 @@ func attack(target_id: String, aimed: bool) -> bool:
 	var r := s.roll("combat")
 	var hit := r <= hc
 	var solid := r <= hc - 40
+	# Rifle-rated plates (prep90 Go Kit): the first solid shot at the hero in a fight lands as an ordinary hit.
+	var plate: bool = hit and solid and ranged and t["team"] == "party" and t["role"] == "hero" and not plate_used \
+		and not is_practice() and Devices.working_count(s, "body_armor") > 0
+	if plate:
+		solid = false
+		plate_used = true
 	var dmg := 0
 	if hit:
 		dmg = damage(u)
@@ -234,8 +324,13 @@ func attack(target_id: String, aimed: bool) -> bool:
 			t["strain"] = int(t["strain"]) + dmg
 		else:
 			s.add_strain(t["role"], 15 if solid else 8)
-	events.append({"type": "attack", "from": u["id"], "to": t["id"], "hit": hit, "solid": solid, "dmg": dmg, "ranged": ranged, "chance": hc})
+	events.append({"type": "attack", "from": u["id"], "to": t["id"], "hit": hit, "solid": solid, "dmg": dmg, "ranged": ranged, "chance": hc, "plate": plate})
 	_say("%s %s %s (%d%%): %s" % [u["name"], "shoots at" if ranged else "strikes", t["name"], hc, ("solid hit, %d" % dmg if solid else "hit, %d" % dmg) if hit else "miss"])
+	if plate:
+		_say("The plate takes the worst of it.")
+	if _dry(u):         # that was the last round: the gun is put away for the best thing still to hand
+		_say("%s is out of rounds." % u["name"])
+		_take_up(u, String(hero_arms()[0]) if u["role"] == "hero" else "fists")
 	if int(t["hp"]) <= 0 and t["state"] == "ok":
 		_down(t)
 	_morale()

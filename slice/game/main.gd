@@ -560,6 +560,10 @@ func _refresh_battle_bar() -> void:
 			var dc := c.call_out_dc()
 			var b3 := UI.button("Call Out (2 AP)\n%s" % Rules.gate_label(s, "negotiation", dc), func() -> void: bview.do_call_out(), row, 160)
 			b3.disabled = int(a["ap"]) < 2 or s.strain_band("hero") >= 2
+		if a["role"] == "hero" and c.hero_arms().size() > 1:      # change what is in hand: the next of what there is
+			var cost := c._switch_cost()
+			var b5 := UI.button("Switch to %s%s" % [Combat.WEAPONS[c.next_weapon()]["name"], " (%d AP)" % cost if cost > 0 else ""], func() -> void: bview.do_switch(), row, 150)
+			b5.disabled = not c.can_switch()
 		var b4 := UI.button("Take a Breath (2 AP)", func() -> void: bview.do_breath(), row, 110)
 		b4.disabled = int(a["ap"]) < 2 or c.breath_used.has(a["id"])
 		UI.button("End turn", func() -> void: bview.do_end_turn(), row, 100)

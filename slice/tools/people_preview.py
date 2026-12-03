@@ -1,9 +1,11 @@
 """Review images made from the packed game sheets (what the game really draws).
 
-    python3 tools/people_preview.py assets/people <out dir> [cast|family]
+    python3 tools/people_preview.py assets/people <out dir> [cast|family|arms]
 
 "cast" writes the cast and face sheets and people-moving.gif (gestures, walks, strikes);
-"family" writes people-hero-shots.gif, people-family-attacks.gif and people-armed-walk.gif.
+"family" writes people-hero-shots.gif, people-family-attacks.gif and people-armed-walk.gif;
+"arms" the hero's other weapons (people-hero-handguns-bat.gif, people-hero-long-arms*.gif,
+people-armed-walk-2.gif).
 Sheets are picked the way game/person.gd picks them, so an armed hero is drawn from the
 weapon's carry and strike sheets (people.json "arms")."""
 import json
@@ -41,18 +43,23 @@ def tint(im, tone):
 
 
 def sheets_for(look, anim, arm=None):
-    """(the animation's sheet, the carried weapon's sheet for the layers it replaces), as game/person.gd picks them."""
+    """(the animation's sheet, the weapon's sheet for the layers it replaces), as game/person.gd picks them: a carried
+    weapon's layers over the unarmed stand and walk, and for an attack drawn "over" another weapon's (a .22 pistol
+    held and fired as the 9 mm) that weapon's sheets with this one's own layers over them."""
     if arm:
         A = idx[look]["arms"][arm]
-        return (A["strike"], {}) if anim == "strike" else (idx[look][anim], A["carry"])
+        if anim == "strike":
+            st = A["strike"]
+            return (idx[look]["arms"][st["over"]]["strike"], st) if "over" in st else (st, {})
+        return idx[look][anim], A["carry"]
     return idx[look][anim], {}
 
 
 def draw(canvas, look, anim, facing, col, x, y, arm=None):
     """Composite one frame with its foot point at (x, y), at sheet (2x) size."""
     a, carry = sheets_for(look, anim, arm)
-    c = a["first"] + col
     ss = carry if carry.get("shadow") else a
+    c = ss.get("first", a["first"]) + col
     d = ss.get("shadow")
     if d:
         sh = sheet(os.path.join(ASSETS, "%s%s_shadow.png" % (look, ss["file"])))
@@ -60,6 +67,7 @@ def draw(canvas, look, anim, facing, col, x, y, arm=None):
         canvas.alpha_composite(s, (x - d["fx"] * 2, y - d["fy"] * 2))
     for suf in idx[look]["layers"]:
         g = carry if suf in carry.get("layers", []) else a
+        c = g.get("first", a["first"]) + col
         name = "%s%s%s" % (look, suf, g["file"])
         t = sheet(os.path.join(ASSETS, name + ".png"))
         at = ATLAS.get(name)
@@ -141,36 +149,46 @@ def gif(spec, name, cell=(210, 330), fps=11, seconds=4.0):
 
 def strikes(spec, name, cols=4, cell=(400, 370), facing=1, slow=4):
     """Every fighter's attack, in step: three times at the game's speed, then once slowed down.
-    spec: list of (look, label) or (look, label, weapon, facing). Frame times are the ones
-    game/person.gd uses, taken from the first look (so keep shots with shots)."""
+    spec: list of (look, label) or (look, label, weapon, facing). Each is timed as
+    game/person.gd times it (the wind-up, the aim and the blow are held), so attacks whose
+    blow lands on different frames can share a picture: one that is done sooner waits on
+    its last frame."""
     FRAME, WINDUP, HOLD, AIM = 0.075, 2.4, 2.4, 3.0
     spec = [(tuple(sp) + (None, facing))[:4] for sp in spec]
+    spec = [sp for sp in spec if sp[0] in idx and sheets_for(sp[0], "strike", sp[2])[0]]
     rows = (len(spec) + cols - 1) // cols
     f, big = font(17), font(22)
 
-    def frame(col, tag):
+    def frame(shown, tag):
         im = Image.new("RGBA", (cell[0] * cols, cell[1] * rows + 40), GROUND)
         dr = ImageDraw.Draw(im)
         dr.text((14, 8), tag, fill=(255, 236, 170, 255), font=big)
         for i, (look, label, arm, fc) in enumerate(spec):
-            if look not in idx or not sheets_for(look, "strike", arm)[0]:
-                continue
             x, y = cell[0] * (i % cols) + cell[0] // 2 - 30, 40 + cell[1] * (i // cols) + cell[1] - 62
-            draw(im, look, "idle" if col < 0 else "strike", fc, max(col, 0), x, y, arm)
+            draw(im, look, "idle" if shown[i] < 0 else "strike", fc, max(shown[i], 0), x, y, arm)
             tw = dr.textlength(label, font=f)
             dr.text((x + 30 - tw / 2, 40 + cell[1] * (i // cols) + cell[1] - 34), label, fill=(240, 240, 232, 255), font=f)
         return im.convert("RGB").quantize(colors=220, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
 
-    a = sheets_for(spec[0][0], "strike", spec[0][2])[0]
+    def schedule(sp, speed):        # [(when it starts, ms; which column)], and when it is over
+        a, own = sheets_for(sp[0], "strike", sp[2])
+        a = own or a                # an attack drawn over another's has its own timing in its own entry
+        t, out = 650, [(0, -1)]
+        for k in range(a["n"]):
+            out.append((t, k))
+            dt = FRAME * (WINDUP if k == 0 else AIM if k == a.get("aim", -1) else HOLD if k == a.get("hit", -1) else 1.0)
+            t += int(round(dt * speed * 100)) * 10
+        return out, t
+
     frames, times = [], []
     for speed, tag, reps in ((1, "Game speed", 3), (slow, "Slowed %d times" % slow, 1)):
+        sch = [schedule(sp, speed) for sp in spec]
+        end = max(e for _s, e in sch)
+        cuts = sorted({t for s_, _e in sch for t, _k in s_} | {end})
         for _ in range(reps):
-            frames.append(frame(-1, tag))
-            times.append(650)
-            for k in range(a["n"]):
-                dt = FRAME * (WINDUP if k == 0 else AIM if k == a.get("aim", -1) else HOLD if k == a.get("hit", -1) else 1.0)
-                frames.append(frame(k, tag))
-                times.append(int(round(dt * speed * 100)) * 10)
+            for t0, t1 in zip(cuts, cuts[1:]):
+                frames.append(frame([[k for t, k in s_ if t <= t0][-1] for s_, _e in sch], tag))
+                times.append(t1 - t0)
     frames[0].save(os.path.join(OUT, name), save_all=True, append_images=frames[1:], duration=times, loop=0, optimize=False)
     print(name, frames[0].size, len(frames), sum(times) / 1000.0, "s")
 
@@ -248,3 +266,17 @@ if __name__ == "__main__":
         carried([("hero_f", "Hunting rifle", "rifle", 1), ("hero_m", "Hunting rifle", "rifle", 3), ("hero_n", "Micro 9", "pistol", 1),
                  ("hero_f", "Pry bar", "tool", 3), ("hero_m", "Hunting rifle, from behind", "rifle", 6)],
                 "people-armed-walk.gif")
+    if not only or "arms" in only:
+        # the rest of the hero's weapons
+        strikes([("hero_n", "You: .357 revolver", "revolver", 1), ("hero_f", "You: .22 pistol", "pistol22", 1),
+                 ("hero_m", "You: aluminum bat", "bat", 1), ("hero_n", "You: aluminum bat, from behind", "bat", 7)],
+                "people-hero-handguns-bat.gif", cols=2)
+        strikes([("hero_n", "You: ZPAP85", "carbine", 1), ("hero_f", "You: pump shotgun", "shotgun", 1),
+                 ("hero_m", "You: crossbow", "crossbow", 1), ("hero_n", "You: compound bow", "bow", 1)],
+                "people-hero-long-arms.gif", cols=2)
+        strikes([("hero_f", "You: ZPAP85, from behind", "carbine", 7), ("hero_m", "You: pump shotgun, from the side", "shotgun", 3),
+                 ("hero_n", "You: crossbow, from behind", "crossbow", 7), ("hero_f", "You: compound bow, from the side", "bow", 3)],
+                "people-hero-long-arms-2.gif", cols=2)
+        carried([("hero_n", "ZPAP85", "carbine", 1), ("hero_f", "Pump shotgun", "shotgun", 1), ("hero_m", "Crossbow", "crossbow", 3),
+                 ("hero_n", "Compound bow", "bow", 1), ("hero_f", "Aluminum bat", "bat", 3), ("hero_m", ".357 revolver", "revolver", 1)],
+                "people-armed-walk-2.gif")
