@@ -9,6 +9,10 @@ tile's centre at pixel (200, 250) on even turns and (184, 250) on odd turns.
 
 Writes assets/cars/<kind>_<turn>.png.
 Run: python3 tools/render_cars.py [samples] [kind ...]
+
+CARS_TIER=0..3 weathers every material for that stage of the decline (photo_mats:
+grime, dirt splash, streaks, faded paint, moss on an abandoned car's roof and
+hood); CARS_OUT=dir writes somewhere other than assets/cars.
 """
 import math
 import os
@@ -21,7 +25,8 @@ from bpy_extras.object_utils import world_to_camera_view  # noqa: E402
 
 import render_houses as rh  # noqa: E402
 
-OUT = os.path.join(rh.ROOT, "assets", "cars")
+OUT = os.environ.get("CARS_OUT") or os.path.join(rh.ROOT, "assets", "cars")
+TIER = os.environ.get("CARS_TIER")
 os.makedirs(OUT, exist_ok=True)
 SAMPLES = int(sys.argv[1]) if len(sys.argv) > 1 else 32
 ONLY = sys.argv[2:]
@@ -166,6 +171,9 @@ def render_kind(kind):
     scene = rh.new_scene(W, H)
     scene.cycles.samples = SAMPLES
     build(kind)
+    if TIER is not None:
+        import photo_mats as pm
+        pm.weather_scene(int(TIER), moss_k=0.6)
     sun, cam = rh.lights_and_camera(scene, W)
     objs = [o for o in bpy.data.objects if o.type == "MESH" and o.name != "ground"]
     pivot = Vector((0, -0.5, 0))

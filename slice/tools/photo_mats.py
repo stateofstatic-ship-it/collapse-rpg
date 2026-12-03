@@ -126,11 +126,17 @@ def _ramp(nt, fac, lo, hi):
     return r.outputs["Result"]
 
 
-def weather(nt, b, col, rough, tier, sky_moss=True):
+def weather(nt, b, col, rough, tier, sky_moss=True, moss_k=1.0, keep=None):
     """Layer the decline for `tier` over a colour and roughness and wire them into BSDF b.
 
     col and rough are node sockets or plain values."""
     grime, splash, streak, fade, moss, rough_up = TIERS[tier]
+    moss *= moss_k
+    if keep:
+        # e.g. keep={"fade": 0} for leaves, glass and lamps
+        grime = keep.get("grime", grime); splash = keep.get("splash", splash)
+        streak = keep.get("streak", streak); fade = keep.get("fade", fade)
+        moss = keep.get("moss", moss); rough_up = keep.get("rough", rough_up)
     if isinstance(col, tuple):
         rgb = nt.nodes.new("ShaderNodeRGB"); rgb.outputs[0].default_value = tuple(col) + (1,)
         col = rgb.outputs[0]
@@ -266,4 +272,126 @@ def photo(slot, tier=0, tint=None, name=None, sky_moss=True, metal=0.0):
     nm.inputs["Strength"].default_value = 1.0
     nt.links.new(nor_n.outputs["Color"], nm.inputs["Color"])
     nt.links.new(nm.outputs[0], b.inputs["Normal"])
+    return m
+
+
+# ------------------------------------------------------------------ retrofit
+NO_WEATHER = ("glass", "head", "tail", "lamp", "light", "bulb", "flame", "glow", "screen", "lens", "water", "ink")
+LIVING = ("leaf", "leaves", "needles", "core", "berry", "stem", "hay", "foliage", "grass", "hedge", "bush", "moss", "pumpkin")
+
+
+def weather_material(m, tier, moss_k=1.0):
+    """Re-route an existing material's colour and roughness through weather().
+
+    Works on any of the procedural materials the render scripts make: whatever
+    feeds the Principled BSDF's Base Color and Roughness (a node or a plain value)
+    becomes the input of the decline layers. Glass and lights are left alone;
+    living things (leaves, hedges) only get grime, never faded paint or moss.
+    """
+    if not m or not m.use_nodes or m.get("weathered"):
+        return
+    name = m.name.lower()
+    if any(k in name for k in NO_WEATHER):
+        return
+    nt = m.node_tree
+    bs = [n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"]
+    if not bs:
+        return
+    b = bs[0]
+
+    def take(sock_name):
+        sock = b.inputs[sock_name]
+        if sock.is_linked:
+            src = sock.links[0].from_socket
+            nt.links.remove(sock.links[0])
+            return src
+        v = sock.default_value
+        return tuple(v)[:3] if hasattr(v, "__len__") else float(v)
+    col = take("Base Color")
+    rough = take("Roughness")
+    keep = None
+    if any(k in name for k in LIVING):
+        keep = {"fade": 0.0, "moss": 0.0, "streak": 0.0, "rough": 0.0}
+    weather(nt, b, col, rough, tier, True, moss_k, keep)
+    m["weathered"] = tier
+
+
+def weather_scene(tier, moss_k=1.0, skip=()):
+    for m in list(bpy.data.materials):
+        if m.name not in skip:
+            weather_material(m, tier, moss_k)
+
+
+# ------------------------------------------------------------------ hybrid roof
+def shingle_roof(tint, tier, name="roof_hybrid", row_m=0.2, tab_m=0.62, grit_slot="roof"):
+    """Asphalt 3-tab roof: procedural rows you can read at sprite size, with the
+    photo scan's grit, colour noise and fine normal detail laid over them, then
+    weathered like everything else.
+
+    row_m / tab_m are exaggerated (real 3-tab is ~0.14 m x 0.31 m) so the rows
+    still show at the game's ~45 px per metre. Needs planar_uv on the roof mesh.
+    """
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    nt = m.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    b = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    nt.links.new(b.outputs[0], out.inputs[0])
+    uvn = nt.nodes.new("ShaderNodeUVMap")
+
+    # rows: Brick texture in metre UVs (u along the eave, v up the slope)
+    br = nt.nodes.new("ShaderNodeTexBrick")
+    br.inputs["Scale"].default_value = 1.0
+    br.inputs["Brick Width"].default_value = tab_m
+    br.inputs["Row Height"].default_value = row_m
+    br.inputs["Mortar Size"].default_value = 0.012
+    br.inputs["Mortar Smooth"].default_value = 0.3
+    br.offset = 0.5
+    c = tuple(tint)
+    br.inputs["Color1"].default_value = c + (1,)
+    br.inputs["Color2"].default_value = tuple(x * 0.82 for x in c) + (1,)
+    br.inputs["Mortar"].default_value = tuple(x * 0.35 for x in c) + (1,)
+    nt.links.new(uvn.outputs[0], br.inputs["Vector"])
+    col = br.outputs["Color"]
+    # each row's lower edge casts a little shadow line: a sawtooth up the slope
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(uvn.outputs[0], sep.inputs[0])
+    saw = _math(nt, "FRACT", _math(nt, "DIVIDE", sep.outputs["Y"], row_m))
+    col = _mix(nt, _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", 1.0, saw), 0.25), col, (0.0, 0.0, 0.0))
+
+    nmap = None
+    rough = 0.88
+    if have(grit_slot):
+        d = os.path.join(MAT_ROOT, grit_slot)
+        size_m = float(info(grit_slot).get("size_m", 2.0))
+        mp = nt.nodes.new("ShaderNodeMapping")
+        mp.inputs["Scale"].default_value = (1 / size_m, 1 / size_m, 1)
+        nt.links.new(uvn.outputs[0], mp.inputs["Vector"])
+        gc = _img(nt, os.path.join(d, "color.jpg"), True)
+        gn = _img(nt, os.path.join(d, "normal.jpg"), False)
+        gr = _img(nt, os.path.join(d, "rough.jpg"), False)
+        for n in (gc, gn, gr):
+            nt.links.new(mp.outputs[0], n.inputs[0])
+        # grit: the scan's light and shade, centred on 0.5, as an overlay
+        bw = nt.nodes.new("ShaderNodeRGBToBW")
+        nt.links.new(gc.outputs["Color"], bw.inputs[0])
+        mean = float(info(grit_slot).get("mean_luma", 0.5)) or 0.5
+        g = _math(nt, "ADD", _math(nt, "MULTIPLY", _math(nt, "SUBTRACT", bw.outputs[0], mean), 1.2), 0.5, clamp=True)
+        col = _mix(nt, 0.55, col, g, "OVERLAY")
+        rough = gr.outputs["Color"]
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.inputs["Strength"].default_value = 0.6
+        nt.links.new(gn.outputs["Color"], nm.inputs["Color"])
+        nmap = nm.outputs[0]
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Strength"].default_value = 0.7
+    bump.inputs["Distance"].default_value = 0.02
+    nt.links.new(saw, bump.inputs["Height"])
+    if nmap is not None:
+        nt.links.new(nmap, bump.inputs["Normal"])
+    nt.links.new(bump.outputs[0], b.inputs["Normal"])
+    weather(nt, b, col, rough, tier, moss_k=1.6)   # roofs are where PNW moss lives
+    m["weathered"] = tier
     return m

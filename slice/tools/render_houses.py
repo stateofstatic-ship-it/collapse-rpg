@@ -18,6 +18,8 @@ Photo materials (tools/photo_mats.py, sets in art_src/materials/):
   HOUSE_MATS=photo  siding, roof, brick and concrete from photo scans
   HOUSE_TIER=0..3   decline weathering (grime, splash, streaks, fade, moss)
   HOUSE_OUT=dir     write somewhere other than assets/houses (for comparisons)
+  HOUSE_ROOF=photo  the roof straight from the scan (default "hybrid": procedural
+                    shingle rows with the scan's grit and normals on top)
 """
 import math
 import os
@@ -234,8 +236,11 @@ def build(look):
         import photo_mats as pm
         if pm.have("siding"):
             SIDE = pm.photo("siding", TIER, tint=side_c, sky_moss=False)
-        if pm.have("roof"):
+        if os.environ.get("HOUSE_ROOF", "hybrid") == "photo" and pm.have("roof"):
             ROOF = ROOFX = pm.photo("roof", TIER, tint=roof_c)
+        else:
+            # procedural 3-tab rows (readable at sprite size) + the scan's grit
+            ROOF = ROOFX = pm.shingle_roof(roof_c, TIER)
     TRIM = flat("trim", (0.85, 0.84, 0.8), 0.5)
     DOOR = flat("door", door_c, 0.45)
     GARAGE = flat("garage", (0.8, 0.78, 0.74), 0.55)

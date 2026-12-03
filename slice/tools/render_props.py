@@ -20,6 +20,11 @@ the sorted layer).
 Run: python3 tools/render_props.py [samples] [kind ...]
 A partial run re-renders only the named kinds and keeps the rest from the
 cache in tools/.props_cache/ (not committed).
+
+PROPS_TIER=0..3 weathers every material for that stage of the decline
+(photo_mats; leaves and hedges only get grime) and caches in
+tools/.props_cache_t<N>/; PROPS_NOPACK=1 skips packing the game sheet;
+PROPS_SHEET=path packs somewhere other than assets/props3d.png.
 """
 import json
 import math
@@ -35,9 +40,10 @@ from PIL import Image  # noqa: E402
 
 import render_houses as rh  # noqa: E402
 
-CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".props_cache")
-SHEET = os.path.join(rh.ROOT, "assets", "props3d.png")
-INDEX = os.path.join(rh.ROOT, "assets", "props3d.json")
+TIER = os.environ.get("PROPS_TIER")
+CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".props_cache" + ("_t" + TIER if TIER else ""))
+SHEET = os.environ.get("PROPS_SHEET") or os.path.join(rh.ROOT, "assets", "props3d.png")
+INDEX = os.path.splitext(SHEET)[0] + ".json"
 os.makedirs(CACHE, exist_ok=True)
 SAMPLES = int(sys.argv[1]) if len(sys.argv) > 1 else 32
 ONLY = sys.argv[2:]
@@ -647,6 +653,9 @@ def render_kind(kind):
     scene = rh.new_scene(W, H)
     scene.cycles.samples = SAMPLES
     build_fn()
+    if TIER is not None:
+        import photo_mats as pm
+        pm.weather_scene(int(TIER), moss_k=0.7)
     sun, cam = rh.lights_and_camera(scene, W)
     cam.data.sensor_fit = "HORIZONTAL"  # ortho_scale is the width, also for tall frames
     ground_disc(SH)
@@ -748,4 +757,5 @@ def pack():
 if __name__ == "__main__":
     for k in (ONLY or list(KINDS)):
         render_kind(k)
-    pack()
+    if not os.environ.get("PROPS_NOPACK"):
+        pack()
