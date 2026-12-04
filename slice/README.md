@@ -161,18 +161,28 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   catalog; `_sources` holds the checks behind the cards. A Gear Run is one block for
   up to six kinds of item, any number of each. Jugs, buckets and bags count toward
   the fridge card wherever they sit, the Go Kit vehicle included.
-- Paying for a kit: Take Out the Second ($8,000 home-equity loan; prep90 allows up to $15,000, cut so a full-kit buyer ends Act 0 tight, signed by the
+- Paying for a kit: Take Out the Second ($12,000 home-equity loan; prep90 allows up to $15,000, set so a buyer of the owner's whole loadout ends Act 0 tight, signed by the
   partner at Buy-in 60, $150 a week back from week 6) and Call In Sick (a fourth
   block, twice at most, Job standing -15), both from prep90.
 - Garage: Load everything that fits, Unload everything, the loaded kit's value
   against prep90's $9,000 to $11,000, and the Shield Test (free with a radio or
   phone, once a week, tarp only): "Blocks Wi-Fi, Leaks AM", Buy-in +2 and Strain -5,
   never a change to the loss roll.
+- The owner's additions (2026-12-04): night vision (the one price the owner gave,
+  $700; `price_source: "Prime"`), Faraday bags (three more sealed devices, no Seal
+  the Spares needed), laser dry-fire trainers (unlock Dry-Fire Practice: Firearms +5,
+  no rounds, no Profile, three times at most), camera drones, 1,024 Wh and 860 Wh
+  battery packs, 200 W and 110 W panels, a spotting scope and a case of 1,000
+  rounds. Every price but night vision is a guess.
 - What the kit does in Act 1: sealed beans, rice and lentils are a separate
   "staples" ledger eaten only with a fire (the wood stove, or the camp stove and
   propane); a 20 lb cylinder is 40 cook-days, 120 with a thermal cooker; wool halves
   the Strain of a cold night; plates worn after the flash add Profile +3 (the fight
-  rule for plates lives in `core/combat.gd`).
+  rule for plates lives in `core/combat.gd`); working night vision gives 6 tiles of
+  night sight with no light and a quiet way to see off the night break-in; on Walt's
+  atlas a drone scouts a place within 5 miles (finds family there, spends one of three
+  batteries, Profile +1, recharged overnight by any working station, pack or panel)
+  and a spotting scope does the same within 1.5 miles by day for nothing.
 - Day Zero: the flash rolls every device (post-2005 vehicles 95% Dead, all other
   unshielded electronics 75%, Old Iron 10%, panels and sealed gear 5%; survivors are
   Worn), then a dark walk off TV Highway at 2 tiles of sight.

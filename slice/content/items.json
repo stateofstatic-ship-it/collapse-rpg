@@ -1,5 +1,5 @@
 {
- "_note": "Item records (tech.md content pipeline). tier sets the Stopped Clocks dead chance (f4.md Dead tiers). Records with a price are the Gear Run catalog (prep90.md Go Kit table, generic names): aisle, bedrock (the fridge-card item it feeds), works (yes, catch or no) and card (the real-world check, plain words). Prices are rough 2020s US retail (hypothesis).",
+ "_note": "Item records (tech.md content pipeline). tier sets the Stopped Clocks dead chance (f4.md Dead tiers). Records with a price are the Gear Run catalog (prep90.md Go Kit table, generic names): aisle, bedrock (the fridge-card item it feeds), works (yes, catch or no) and card (the real-world check, plain words). Prices are rough 2020s US retail (hypothesis). price_source Prime marks a price Prime gave (night vision, 2026-12-04); every other price is a guess.",
  "items": {
   "phone": {
    "name": "Spare phone with offline maps",
@@ -598,6 +598,133 @@
    "aisle": "Defense",
    "works": "yes",
    "card": "Nobody looks twice at a bat in a car."
+  },
+  "night_vision": {
+   "name": "Night vision monocular",
+   "weight": 1.5,
+   "tier": "handheld",
+   "tags": [
+    "device",
+    "sight"
+   ],
+   "price": 700,
+   "price_source": "Prime",
+   "aisle": "Radio and electronics",
+   "works": "catch",
+   "card": "See six tiles in the dark with no light to give you away, and watch the yard at night. Has a circuit: seal it, or a pulse likely kills it."
+  },
+  "faraday_bags": {
+   "name": "Faraday bags (set of 3)",
+   "weight": 1,
+   "tier": "mechanical",
+   "tags": [
+    "shield"
+   ],
+   "price": 60,
+   "aisle": "Radio and electronics",
+   "works": "catch",
+   "seal_slots": 3,
+   "card": "Three more small devices sealed, if the seams are closed and the bag is not torn. A phone that still rings inside means it leaks. Price is a guess (rough retail)."
+  },
+  "dry_fire": {
+   "name": "Laser dry-fire trainers (three calibers)",
+   "weight": 1,
+   "tier": "mechanical",
+   "tags": [
+    "training"
+   ],
+   "price": 120,
+   "aisle": "Defense",
+   "works": "yes",
+   "card": "A laser cartridge in the chamber shows where the shot would land. Unlocks Dry-Fire Practice: Firearms with no ammunition spent and nothing heard. Price is a guess (rough retail)."
+  },
+  "drone": {
+   "name": "Camera drone",
+   "weight": 2,
+   "tier": "handheld",
+   "tags": [
+    "device",
+    "scout"
+   ],
+   "price": 900,
+   "aisle": "Radio and electronics",
+   "works": "catch",
+   "card": "After Day Zero, look at a place within five miles from the air before you walk there: who is there and whether it's safe. Each flight drains a battery; something has to recharge it. People see a drone. Price is a guess (rough retail)."
+  },
+  "battery_1024": {
+   "name": "1,024 Wh battery pack",
+   "weight": 26,
+   "tier": "inverter",
+   "tags": [
+    "device",
+    "power"
+   ],
+   "price": 700,
+   "aisle": "Power",
+   "works": "catch",
+   "card": "Half the battery station in a carry handle. An inverter: likely dead in a pulse unless sealed, and too big for the bag. Price is a guess (rough retail)."
+  },
+  "battery_860": {
+   "name": "860 Wh battery pack",
+   "weight": 22,
+   "tier": "inverter",
+   "tags": [
+    "device",
+    "power"
+   ],
+   "price": 600,
+   "aisle": "Power",
+   "works": "catch",
+   "card": "Runs a nebulizer and radios for days. An inverter: likely dead in a pulse unless sealed. Price is a guess (rough retail)."
+  },
+  "solar_200": {
+   "name": "200 W folding panel",
+   "weight": 16,
+   "tier": "panel",
+   "tags": [
+    "power"
+   ],
+   "price": 250,
+   "aisle": "Power",
+   "works": "yes",
+   "card": "About 0.2 kWh a day in a Portland December. Panels shrug off a pulse. Price is a guess (rough retail)."
+  },
+  "solar_110": {
+   "name": "110 W folding panel",
+   "weight": 9,
+   "tier": "panel",
+   "tags": [
+    "power"
+   ],
+   "price": 150,
+   "aisle": "Power",
+   "works": "yes",
+   "card": "About 0.12 kWh a day in a Portland December. Panels shrug off a pulse. Price is a guess (rough retail)."
+  },
+  "spotting_scope": {
+   "name": "Spotting scope",
+   "weight": 3,
+   "tier": "mechanical",
+   "tags": [
+    "sight"
+   ],
+   "price": 250,
+   "aisle": "Vehicle and tools",
+   "works": "yes",
+   "card": "By day, see who is at a place within a mile and a half: no batteries, no noise, nothing anyone notices. Glass has no circuit. Price is a guess (rough retail)."
+  },
+  "ammo_case": {
+   "name": "Case of 1,000 rounds",
+   "weight": 35,
+   "tier": "consumable",
+   "tags": [
+    "weapon"
+   ],
+   "rounds": 1000,
+   "price": 450,
+   "aisle": "Defense",
+   "works": "yes",
+   "card": "Mixed calibers. Heavy, and a stack of cases is a thing people talk about. Price is a guess (rough retail)."
   }
  },
  "dead_chance": {

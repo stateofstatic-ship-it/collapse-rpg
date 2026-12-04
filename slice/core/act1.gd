@@ -92,6 +92,8 @@ static func home_count(s: GameState) -> int:
 ## One day of the household ledger (loops.md), run at each new morning.
 static func daily_tick(s: GameState) -> void:
 	var lines: Array = []
+	if s.flags.has("drone_charge") and has_power(s):
+		s.flags["drone_charge"] = mini(DRONE_CHARGES, int(s.flags["drone_charge"]) + 1)
 	var home := home_count(s)
 	var food_use := 1 if home >= 3 else (0 if home == 0 else 1)
 	var fire := can_cook(s)
@@ -166,7 +168,8 @@ static func moon(d: int) -> String:
 	return "crescent"
 
 
-## Sight in tiles: 4 + Awareness by day; at night 2 flat unlit, a lantern 6.
+## Sight in tiles: 4 + Awareness by day; at night 2
+## flat unlit, a lantern or working night vision 6 (night vision shows no light).
 static func sight(s: GameState, lit: bool) -> int:
 	var aw := s.attr("hero", "awareness")
 	if s.watch <= 1:
@@ -175,6 +178,8 @@ static func sight(s: GameState, lit: bool) -> int:
 		return 6
 	if s.watch == 2 and s.day == 0:
 		return 2
+	if Devices.working_count(s, "night_vision") > 0:
+		return 6
 	if "light_discipline" in s.perks:
 		return 3
 	return 2
@@ -282,4 +287,66 @@ static func can_cook(s: GameState) -> String:
 		return "stove"
 	if Devices.working_count(s, "camp_stove") > 0 and s.led("propane") > 0:
 		return "propane"
+	return ""
+
+
+# ------------------------------------------------------------------ drone
+const DRONE_RANGE := 5.0
+const DRONE_CHARGES := 3
+const POWER_ITEMS := ["power_station", "battery_1024", "battery_860", "solar_panel", "solar_200", "solar_110"]
+
+
+static func has_power(s: GameState) -> bool:
+	for id in POWER_ITEMS:
+		if Devices.working_count(s, id) > 0:
+			return true
+	return false
+
+
+const SCOPE_RANGE := 1.5
+
+
+## Why the spotting scope can't see a place now, or "". Glass needs daylight, not batteries.
+static func scope_blocker(s: GameState, to: String) -> String:
+	if Devices.working_count(s, "spotting_scope") <= 0:
+		return "No spotting scope"
+	if s.watch > 1:
+		return "Too dark for glass"
+	if miles(s.members["hero"]["where"], to) > SCOPE_RANGE:
+		return "Too far for the scope"
+	return ""
+
+
+## Look at a place: who of the family is there. The drone spends a battery and
+## Profile +1 (people see drones); the scope spends nothing.
+static func scout(s: GameState, to: String, tool: String) -> String:
+	var bl := drone_blocker(s, to) if tool == "drone" else scope_blocker(s, to)
+	if bl != "":
+		return bl
+	if tool == "drone":
+		s.flags["drone_charge"] = int(s.flags.get("drone_charge", DRONE_CHARGES)) - 1
+		s.profile = mini(100, s.profile + 1)
+	s.set_flag("scouted_" + to)
+	var seen: Array = []
+	for r in GameState.ROLES:
+		if r != "hero" and s.members[r]["where"] == to:
+			seen.append(s.members[r]["name"])
+			s.set_flag("accounted_" + r)
+	var place := s.fill(String(nodes()[to]["name"]))
+	var out := ("The drone is over %s in a few minutes. " if tool == "drone" else "Through the scope, %s is clear in the morning light. ") % place
+	out += ("You see %s, alive and on their feet." % " and ".join(seen)) if not seen.is_empty() else "None of the family is there."
+	s.add_log("%s on %s: %s" % ["Drone" if tool == "drone" else "Scope", place, ", ".join(seen) if not seen.is_empty() else "no family"])
+	if tool == "drone":
+		out += " Batteries left: %d." % int(s.flags["drone_charge"])
+	return out
+
+
+## Why the drone can't scout a place now, or "".
+static func drone_blocker(s: GameState, to: String) -> String:
+	if Devices.working_count(s, "drone") <= 0:
+		return "No working drone"
+	if int(s.flags.get("drone_charge", DRONE_CHARGES)) <= 0:
+		return "Batteries flat" + ("" if has_power(s) else ": nothing left to charge them")
+	if miles(s.members["hero"]["where"], to) > DRONE_RANGE:
+		return "Out of range (%d miles)" % int(DRONE_RANGE)
 	return ""

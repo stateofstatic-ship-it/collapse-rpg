@@ -141,11 +141,19 @@ func run(p: String, seed_v: int) -> Dictionary:
 	for v in s.vehicles:
 		if v["kind"] != "family_car":
 			kit += Act0.kit_value(v)
+	var owned_v := 0
+	for id in Act0.catalog():
+		owned_v += Act0.price(id) * Devices.owned(s, id)
+	var missing: Array = []
+	if persona == "go_kit":
+		for pair in JEEP_KIT:
+			if Devices.owned(s, pair[0]) < int(pair[1]):
+				missing.append(pair[0])
 	var kblocks := 0
 	for e in s.week_log:
 		if String(e["id"]) in KIT_ACTS:
 			kblocks += int(Act0.activity(e["id"])["blocks"])
-	act0_end = {"kit_value": kit, "kit_blocks": kblocks, "gear_spent": int(s.activity_counts.get("gear_spent", 0)), "bedrock": Act0.bedrock_count(s), "unmet": unmet, "money": s.money, "card": s.card, "buyin": s.buyin_avg(),
+	act0_end = {"owned_value": owned_v, "kit_missing": missing, "kit_value": kit, "kit_blocks": kblocks, "gear_spent": int(s.activity_counts.get("gear_spent", 0)), "bedrock": Act0.bedrock_count(s), "unmet": unmet, "money": s.money, "card": s.card, "buyin": s.buyin_avg(),
 		"profile": s.profile, "unused": unused_blocks, "bedrock_blocks": bblocks}
 	seg = "dayzero"
 	_dayzero()
@@ -181,7 +189,7 @@ func run(p: String, seed_v: int) -> Dictionary:
 		"fights": fights.size(), "fight_rounds": _mean(fights, "rounds"), "fight_minutes": _mean(fights, "minutes"),
 		"rounds_spent": _sum(fights, "ammo"), "kills": s.kills.size(), "words_read": words, "knocks": knocks.size(),
 		"profile_act1_day2": profile_d2,
-		"kit_value_day_zero": act0_end["kit_value"], "kit_blocks": act0_end["kit_blocks"], "gear_spent": act0_end["gear_spent"],
+		"kit_value_day_zero": act0_end["kit_value"], "gear_owned_value": act0_end["owned_value"], "kit_missing": act0_end["kit_missing"].size(), "kit_blocks": act0_end["kit_blocks"], "gear_spent": act0_end["gear_spent"],
 		"staples_left": s.led("staples"), "propane_left": s.led("propane"),
 	}
 	# Bedrock and Bets gates (bible section 6): the Bedrock-first planner meets all
@@ -250,7 +258,11 @@ const JEEP_KIT := [["food_bucket", 10], ["water_filter", 1], ["med_bag", 1], ["s
 	["thermal_cooker", 1], ["tuna_case", 4], ["wool", 1], ["handheld_radio", 4], ["shortwave", 1], ["nimh_cells", 1],
 	["body_armor", 1], ["carbine", 1], ["revolver", 1], ["pistol", 1], ["ammo_box", 4], ["spare_parts", 1], ["fuel_can", 2],
 	["antiseptic_wipes", 1], ["alcohol_97", 1], ["prussian_blue", 1], ["multivitamins", 1], ["spices", 1], ["uv_wand", 1],
-	["induction_plate", 1], ["rad_counter", 1], ["emf_meter", 1], ["tablet", 2], ["laptop", 1], ["phone", 2]]
+	["induction_plate", 1], ["rad_counter", 1], ["emf_meter", 1], ["tablet", 2], ["laptop", 1], ["phone", 2],
+	# Added by Prime 2026-12-04: night vision ($700, Prime's price), Faraday bags, laser dry-fire trainers,
+	# two drones, two battery packs, 200 W and 110 W panels, a spotting scope, about 2,000 rounds.
+	["faraday_bags", 1], ["night_vision", 1], ["dry_fire", 1], ["drone", 2], ["battery_1024", 1], ["battery_860", 1],
+	["solar_200", 1], ["solar_110", 1], ["spotting_scope", 1], ["ammo_case", 2]]
 ## Activities that buy a Bedrock item, for the block count against prep90's 9 to 13.
 const BEDROCK_ACTS := ["water_order", "bulk_run", "warm_room", "clinic_visit", "pharmacy_run", "porch_rounds", "paper_day", "family_drill", "night_class"]
 ## Hub stations by planner category (hub.gd _station).
@@ -461,7 +473,7 @@ func _act0_event(ev: Array) -> void:
 				if v["kind"] == "family_car":
 					continue
 				if s.flag("seal_bag"):
-					for id in ["handheld_radio", "phone", "laptop", "shortwave", "tablet", "rad_counter"]:
+					for id in ["night_vision", "drone", "shortwave", "handheld_radio", "phone", "rad_counter", "tablet", "laptop"]:
 						Devices.seal(s, id)
 				if s.flag("go_kit"):
 					Devices.load_all(s, v)

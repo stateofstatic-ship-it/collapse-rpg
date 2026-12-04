@@ -467,6 +467,31 @@
    ]
   },
   {
+   "id": "dry_fire",
+   "cat": "Site",
+   "name": "Dry-Fire Practice",
+   "blocks": 1,
+   "money": 0,
+   "lead": 0,
+   "max": 3,
+   "req": [
+    [
+     "item",
+     "dry_fire",
+     1
+    ]
+   ],
+   "text": "An evening with the laser trainers and a target taped to the hall door. Firearms +5, no ammunition, nothing the street can hear. Three times at most.",
+   "effects": [
+    [
+     "skill",
+     "hero",
+     "firearms",
+     5
+    ]
+   ]
+  },
+  {
    "id": "overtime",
    "cat": "Work",
    "name": "Overtime Shift",
@@ -506,11 +531,11 @@
      "second"
     ]
    ],
-   "text": "A home-equity loan at the bank: $8,000 now, signed by {partner.name} at Buy-in 60, repaid $150 a week from week 6. Debt is a bet too.",
+   "text": "A home-equity loan at the bank: $12,000 now, signed by {partner.name} at Buy-in 60, repaid $150 a week from week 6. Debt is a bet too.",
    "effects": [
     [
      "money",
-     8000
+     12000
     ],
     [
      "flag",

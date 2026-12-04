@@ -59,7 +59,7 @@ static func blocker(s: GameState, a: Dictionary) -> String:
 	if a.has("weeks") and not (s.week in a["weeks"]):
 		return "Cohorts start weeks 2, 4, 6"
 	if a.has("max") and int(s.activity_counts.get(a["id"], 0)) >= int(a["max"]):
-		return "Twice at most"
+		return "Done %d times already" % int(a["max"])
 	if a.has("per_week") and int(s.activity_counts.get("%s@%d" % [a["id"], s.week], 0)) >= int(a["per_week"]):
 		return "Once a week"
 	if a.has("req") and not Rules.check(s, a["req"]):
@@ -75,6 +75,8 @@ static func blocker(s: GameState, a: Dictionary) -> String:
 				return "Needs a vehicle"
 			"flag":
 				return "Needs the truck"
+			"item":
+				return "Needs %s" % Rules.item_name(r[1])
 			_:
 				return "Already done"
 	if a["id"] == "teach_teen" and teachable_skills(s).is_empty():
@@ -208,6 +210,8 @@ static func buy_gear(s: GameState, id: String) -> bool:
 	s.items[id] = int(s.items.get(id, 0)) + 1
 	if rec.has("flag"):
 		s.set_flag(rec["flag"])
+	if rec.has("seal_slots"):
+		s.flags["locker_bonus"] = int(s.flags.get("locker_bonus", 0)) + int(rec["seal_slots"])
 	var tr: String = AISLE_TRACK.get(String(rec.get("aisle", "")), "")
 	if tr != "":
 		s.tracks[tr] = minf(3.0, float(s.tracks.get(tr, 0.0)) + 0.1)

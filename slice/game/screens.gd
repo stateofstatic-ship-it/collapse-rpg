@@ -787,13 +787,13 @@ func show_garage(cb: Callable) -> void:
 				UI.button("← %s x%d" % [Rules.item_name(id), int(v["load"][id])], func() -> void:
 					Devices.load_item(s, v, id, false)
 					show_garage(cb), lflow, 170)
-		if s.flag("seal_bag"):
+		if Devices.seal_capacity(s) > 0:
 			var used := 0
 			for k in s.shielded:
 				used += int(s.shielded[k])
 			var ps := UI.panel(b)
 			var sv := UI.vbox(ps, 6)
-			UI.rich("[b]Shielding bag[/b] (Seal the Spares): %d of %d small devices. Sealed gear survives 95%%. The bag also holds any vehicle's engine computer, ignition module and crank sensor, so a Mechanics 35 day can restore a dead fuel-injected vehicle 70%% of the time." % [used, Devices.SEAL_CAPACITY], sv, 15)
+			UI.rich("[b]Shielding bags[/b]: %d of %d small devices sealed. Sealed gear survives 95%%.%s" % [used, Devices.seal_capacity(s), " The Seal the Spares bag also holds any vehicle's engine computer, ignition module and crank sensor, so a Mechanics 35 day can restore a dead fuel-injected vehicle 70%% of the time." if s.flag("seal_bag") else ""], sv, 15)
 			var sflow := HFlowContainer.new()
 			sv.add_child(sflow)
 			for id in s.items:
@@ -1138,6 +1138,17 @@ func show_worldmap() -> void:
 				label += " · fuel, Profile +3 (an engine carries)"
 			var target := _wm_sel
 			UI.button(label, func() -> void: _travel(target, mode), v, 200)
+		var sc_target := _wm_sel
+		for tool in ["drone", "scope"]:
+			if Devices.working_count(s, "drone" if tool == "drone" else "spotting_scope") <= 0:
+				continue
+			var sbl := Act1.drone_blocker(s, sc_target) if tool == "drone" else Act1.scope_blocker(s, sc_target)
+			var sb := UI.button(("Fly the drone over it" if tool == "drone" else "Look with the spotting scope") + ("\n" + sbl if sbl != "" else ""), func() -> void:
+				var rep := Act1.scout(s, sc_target, tool)
+				m.save_game()
+				popup("Scouting", func(pb: VBoxContainer) -> void: UI.rich(s.fill(rep), pb, 16), show_worldmap, "Back to the map"), v, 200)
+			if sbl != "":
+				sb.modulate = Color(1, 1, 1, 0.55)
 	elif here == "home":
 		UI.button("Back to the court", func() -> void: go_court(), v, 200)
 	else:

@@ -153,12 +153,12 @@ static func toggle_mod(s: GameState, v: Dictionary, opt: String) -> String:
 
 ## Seal one small device in the shielding bag (Seal the Spares).
 static func seal(s: GameState, id: String) -> bool:
-	if not s.flag("seal_bag") or int(s.items.get(id, 0)) <= 0:
+	if int(s.items.get(id, 0)) <= 0:
 		return false
 	var used := 0
 	for k in s.shielded:
 		used += int(s.shielded[k])
-	if used >= SEAL_CAPACITY + int(s.flags.get("locker_bonus", 0)):
+	if used >= seal_capacity(s):
 		return false
 	s.items[id] = int(s.items[id]) - 1
 	s.shielded[id] = int(s.shielded.get(id, 0)) + 1
@@ -229,3 +229,8 @@ static func shield_test(s: GameState, v: Dictionary) -> String:
 	s.add_strain("hero", -5)
 	s.add_log("Shield Test: blocks Wi-Fi, leaks AM.")
 	return "You put a phone under the tarp and walk away. Its Wi-Fi drops: [b]Blocks Wi-Fi[/b]. A portable AM radio set on the seat still plays the ball game, faint: [b]Leaks AM[/b].\n\n[How it works] Wi-Fi sits at 2.4 to 5 GHz. Most of a high-altitude pulse's early energy sits far lower, below a few hundred MHz, and the open floor side leaks there. The test raises the family's confidence (Buy-in +2, your Strain -5). It does not change the odds the vehicle survives: those stay at %d%%." % vehicle_chance(v)
+
+
+## Small devices that can be sealed: the Seal the Spares bag plus any Faraday bags.
+static func seal_capacity(s: GameState) -> int:
+	return (SEAL_CAPACITY if s.flag("seal_bag") else 0) + int(s.flags.get("locker_bonus", 0))

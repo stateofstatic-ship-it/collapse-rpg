@@ -68,7 +68,7 @@ func _init() -> void:
 	s.blocks_used = 0
 	var m0 := s.money
 	Act0.book(s, "take_second")
-	ok(s.money == m0 + 8000 and s.flag("second"), "the Second pays $8,000")
+	ok(s.money == m0 + 12000 and s.flag("second"), "the Second pays $12,000")
 	# Act 1: staples need a fire; propane triples with the cooker; wool halves cold nights.
 	var t := GameState.new(9)
 	t.phase = "act1"
@@ -90,5 +90,38 @@ func _init() -> void:
 	u.ledger["food"] = 0
 	Act1.daily_tick(u)
 	ok(u.led("staples") == 5, "no fire, no beans")
+	# Prime's additions (2026-12-04): Faraday bags, dry-fire trainers, night vision, drone and scope.
+	var g := GameState.new(11)
+	g.phase = "act0"
+	g.money = 5000
+	Act0.book(g, "gear_run")
+	ok(Act0.price("night_vision") == 700, "night vision at Prime's $700")
+	ok(Act0.buy_gear(g, "faraday_bags"), "buy Faraday bags")
+	ok(Devices.seal_capacity(g) == 3, "Faraday bags seal three without Seal the Spares")
+	g.items["phone"] = 1
+	ok(Devices.seal(g, "phone"), "a phone goes in a Faraday bag")
+	ok(Act0.blocker(g, Act0.activity("dry_fire")) != "", "dry fire needs the trainers")
+	ok(Act0.buy_gear(g, "dry_fire"), "buy dry-fire trainers")
+	Act0.end_gear_run(g)
+	g.blocks_used = 0
+	var fa := g.skill_base("hero", "firearms")
+	var rounds := g.led("rounds")
+	var prof := g.profile
+	Act0.book(g, "dry_fire")
+	ok(g.skill_base("hero", "firearms") == fa + 5 and g.led("rounds") == rounds and g.profile == prof, "dry fire: Firearms +5, no rounds, no Profile")
+	var n := GameState.new(12)
+	n.phase = "act1"
+	n.day = 2
+	n.watch = 3
+	n.items = {"night_vision": 1, "drone": 1, "spotting_scope": 1, "solar_200": 1}
+	ok(Act1.sight(n, false) == 6, "night vision sees 6 tiles at night with no light")
+	n.members["hero"]["where"] = "home"
+	n.members["teen"]["where"] = "school"
+	var rep := Act1.scout(n, "school", "drone")
+	ok(rep.find(n.members["teen"]["name"]) >= 0 and n.flag("accounted_teen"), "the drone finds the teen at school")
+	ok(int(n.flags["drone_charge"]) == Act1.DRONE_CHARGES - 1 and n.profile >= 1, "a flight spends a battery and is seen")
+	ok(Act1.scope_blocker(n, "school") != "", "no scope at night")
+	Act1.daily_tick(n)
+	ok(int(n.flags["drone_charge"]) == Act1.DRONE_CHARGES, "panels recharge the drone overnight")
 	print("kit checks: %d failed" % fails.size())
 	quit(1 if not fails.is_empty() else 0)

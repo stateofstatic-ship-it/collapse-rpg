@@ -22,6 +22,24 @@
      "fail": "fight"
     },
     {
+     "text": "Watch them from the dark window through the night vision. When one reaches for the lock, call out what each of them is wearing.",
+     "family": "know",
+     "cond": [
+      [
+       "working",
+       "night_vision"
+      ]
+     ],
+     "effects": [
+      [
+       "strain",
+       "hero",
+       -2
+      ]
+     ],
+     "next": "fled"
+    },
+    {
      "text": "Go out and stop them.",
      "family": "fight",
      "effects": [
