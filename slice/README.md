@@ -11,7 +11,12 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
 - **Linux:** `chmod +x stopped-clocks-slice.x86_64 && ./stopped-clocks-slice.x86_64`.
 - Touch: tap once to preview a move or target, tap again to commit. Keyboard: arrows
   or WASD move, Enter confirms; in a fight Tab cycles foes, F/G quick or aimed shot,
-  C Call Out, B Take a Breath, Enter ends the turn.
+  C Call Out, B Take a Breath, X changes weapon, Enter ends the turn.
+- Weapons: in a fight **Switch to ...** (or X) puts the next weapon you own in your
+  hands for 1 AP. A gun needs rounds; when the last one is fired you fall back to what
+  is left. The crossbow and the bow spend no rounds and do not raise Profile. Arlo's
+  range lends every weapon and switching there is free, so that is the place to see
+  all ten. The numbers of the seven new weapons are placeholders.
 - Camera on the town map and in fights: pinch to zoom, drag one finger to look
   around, twist two fingers to turn the map a quarter turn. With a mouse: wheel
   zooms, drag pans, Q / R (or [ / ]) turn, + / - zoom, Home finds you. The buttons
@@ -112,7 +117,23 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   its own pose, so the second hand never leaves it. `people.json` lists the hero's
   weapons under `arms`. `python3 tools/people_preview.py assets/people <out dir> family`
   draws the review GIFs in `docs/art-people/` from the packed sheets, picking sheets
-  the way `Person` does.
+  the way `Person` does (`arms` for the weapons below).
+  Seven more weapons follow the same rules (slice-17), for the hero's three builds. The
+  .357 revolver has its own two-handed attack: the support thumb is curled down over the
+  firing thumb, clear of the gap at the front of the cylinder, and it kicks harder. The
+  .22 pistol is held and fired exactly as the Micro 9, so its attack is only an item
+  sheet drawn over the Micro 9's (`over` in `people.json`). The aluminum bat is carried
+  as an item sheet and swung in both hands from the rear shoulder (`bat_swing`: the
+  load, the stride, the hips, contact, the follow-through). The ZPAP85 (a 10 inch 5.56
+  AK pistol, modelled with a folding triangle brace and fired from the shoulder), the
+  pump shotgun (after the shot the fore-end is hauled back and a hull thrown clear), the
+  crossbow (cocked with a bolt on the rail until the shot) and the compound bow take
+  both hands and have their own figures. The long guns are carried low with the muzzle
+  down and across (`LONG_KIT`, `aim_long`); the bow is carried in the left hand at the
+  hip with an arrow on the string (`bow_side`) and shot side on, the release anchored
+  under the jaw and the bow arm on the arrow's line (`shoot_bow`). Strings, the arrow,
+  the bolt, the pump and the spent hull are placed afresh in every frame (`h.state` and
+  `h.live`), and the check leaves them out (`h.loose`).
   Ground shadows are split into their own half-size sheets and normal maps are half
   size too, which keeps the sheets small without touching the colour detail.
   Colour and normal sheets are atlases: a compressed texture costs the same per pixel
@@ -164,6 +185,7 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
 
 ```
 godot --headless --path . -s tests/smoke.gd          # core rules
+godot --headless --path . -s tests/arms.gd           # weapons in a fight: prints ARMS OK
 godot --headless --path . -s tests/bot.gd -- --seeds=4   # 5 personas x seeds, pacing model, Bedrock gates
 # add --detail for one full run per persona; BOT_TRACE=<persona> prints Buy-in, Bedrock, money and Profile each week
 python3 tools/make_content.py                         # rebuild content JSON and lint dialogue

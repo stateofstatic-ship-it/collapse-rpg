@@ -224,6 +224,11 @@ func do_attack(aim: bool) -> void:
 		_consume_events()
 
 
+func do_switch() -> void:
+	if not animating and c.switch_weapon():
+		_consume_events()
+
+
 func do_call_out() -> void:
 	if not animating:
 		c.call_out()
@@ -301,6 +306,13 @@ func _next_event() -> void:
 			tw.tween_property(to, "modulate", Color(1, 1, 1), 0.2)
 			tw.tween_interval(0.25)
 			tw.tween_callback(_next_event)
+		"weapon":
+			var n: Person = nodes[e["unit"]]
+			n.arm(String(e["weapon"]))    # what the rules now say is in hand
+			n.warm()
+			var tw := create_tween()
+			tw.tween_interval(0.2)
+			tw.tween_callback(_next_event)
 		"text":
 			log_lines.append(String(e["text"]))
 			if log_lines.size() > 6:
@@ -367,6 +379,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				do_call_out()
 			KEY_B:
 				do_breath()
+			KEY_X:
+				do_switch()
 			KEY_ENTER, KEY_SPACE:
 				do_end_turn()
 		return

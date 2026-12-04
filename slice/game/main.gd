@@ -138,6 +138,10 @@ func _shot_later(spec: String) -> void:
 						bad += 1
 		print("TURNTEST rot=", world.rot, " tap_mismatches=", bad)
 		await get_tree().create_timer(1.0).timeout
+	if OS.has_environment("SHOT_SWITCH") and world is BattleView:      # change weapons as the Switch button does, N times: SHOT_SWITCH=3
+		for k in int(OS.get_environment("SHOT_SWITCH")):
+			(world as BattleView).do_switch()
+			await get_tree().create_timer(0.5).timeout
 	if OS.has_environment("SHOT_ARM") and world != null:      # put a weapon in the hero's hands: SHOT_ARM=pistol
 		for n in world.find_children("*", "Person", true, false):
 			var armed: Person = n
@@ -560,6 +564,10 @@ func _refresh_battle_bar() -> void:
 			var dc := c.call_out_dc()
 			var b3 := UI.button("Call Out (2 AP)\n%s" % Rules.gate_label(s, "negotiation", dc), func() -> void: bview.do_call_out(), row, 160)
 			b3.disabled = int(a["ap"]) < 2 or s.strain_band("hero") >= 2
+		if a["role"] == "hero" and c.hero_arms().size() > 1:      # change what is in hand: the next of what there is
+			var cost := c._switch_cost()
+			var b5 := UI.button("Switch to %s%s" % [Combat.WEAPONS[c.next_weapon()]["name"], " (%d AP)" % cost if cost > 0 else ""], func() -> void: bview.do_switch(), row, 150)
+			b5.disabled = not c.can_switch()
 		var b4 := UI.button("Take a Breath (2 AP)", func() -> void: bview.do_breath(), row, 110)
 		b4.disabled = int(a["ap"]) < 2 or c.breath_used.has(a["id"])
 		UI.button("End turn", func() -> void: bview.do_end_turn(), row, 100)

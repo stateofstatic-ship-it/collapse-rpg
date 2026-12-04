@@ -1614,9 +1614,10 @@ SOLE = (0.05, 0.05, 0.05)
 DARK = (0.12, 0.08, 0.05)
 
 
-# the game's weapon ids: a Micro 9, a scoped hunting rifle, a pry bar. Posed below but not yet reviewed or
-# rendered, so not in the cast: "revolver" (.357), "pistol22", "bat"
-HERO_ARMS = ("pistol", "rifle", "tool")
+# the game's weapon ids: a Micro 9, a scoped hunting rifle, a pry bar, a .357 revolver, a .22 pistol, an aluminum bat,
+# a ZPAP M85, a pump shotgun, a crossbow, a compound bow
+HERO_ARMS = ("pistol", "rifle", "tool", "revolver", "pistol22", "bat", "carbine", "shotgun", "crossbow", "bow")
+HERO_BOTH = ("rifle", "carbine", "shotgun", "crossbow", "bow")     # carried in both hands: the whole figure is its own
 
 
 HERO_ITEM = {"pistol": lambda h, s, layer: micro9(h, s, layer=layer),
@@ -1647,8 +1648,8 @@ def build_hero(variant="n", weapon=None):
     finish_body(h, mat("skin_gray", skin_mh, (0.62, 0.62, 0.62), gray=True))
     backpack(h, vest, mat("pack", cloth, (0.36, 0.38, 0.2), 0.7, 0.2, 0.3), mat("strap", flat, (0.08, 0.08, 0.08), 0.7),
              pocket=mat("pack_dk", cloth, (0.27, 0.29, 0.16), 0.7, 0.2, 0.3))
-    if weapon == "rifle":
-        hunting_rifle(h, "R", layer="item")
+    if weapon in HERO_BOTH:
+        {"rifle": hunting_rifle, "carbine": carbine, "shotgun": shotgun, "crossbow": crossbow, "bow": lambda h, _s, layer: bow(h, layer=layer)}[weapon](h, "R", layer="item")
     elif weapon:
         # A handgun or a bar goes in the hand that held the flashlight. The flashlight is still
         # there, never drawn: it keeps that hand exactly where the unarmed sheets have it (see
@@ -1686,6 +1687,35 @@ def build_hero(variant="n", weapon=None):
 
     if weapon == "rifle":
         return h, {"idle": ready, "walk": ready_walk, "strike": [lambda h, k=k: aim_rifle(h, stood, k) for k in range(1, 7)], "hit": 4,
+                   "aimed": True, "held": ("idle", "walk", "strike")}
+    if weapon in HERO_BOTH:
+        kit = LONG_KIT.get(weapon)
+        shot = (lambda h, k: aim_long(h, stood, k, kit)) if kit else (lambda h, k: shoot_bow(h, stood, k))
+
+        def hands(h):
+            if kit:         # a long gun carried low in both hands; an elbow gives way before a forearm turns too far (as key() has it)
+                rifle_to(h, kit["carry"][0], grip=kit["carry"][1], pole=kit["carry"][2], left=kit["carry"][3])
+                for s_ in "LR":
+                    h.solve()
+                    if abs(turned(h, s_)) > TURN_MOST:
+                        ease_elbow(h, s_)
+            else:           # a bow in the left hand alone, the right arm as it hangs or swings, the release in that hand
+                bow_side(h)
+                wrap(h, "R", h.held["R"])
+                clear_hands(h, only="R")
+
+        def low(h):         # the body a little side on behind it
+            stood(h)
+            h.turn("root", mb.rot("z", -8.0))
+            h.lean(yaw=-6)
+            h.look(yaw=12)
+            hands(h)
+
+        def low_walk(h, ph):
+            low(h)
+            carry_walk(h, ph, h.get_pose(), "LR" if kit else "L")
+            hands(h)
+        return h, {"idle": low, "walk": low_walk, "strike": [lambda h, k=k: shot(h, k) for k in range(1, 7)], "hit": kit["hit"] if kit else 4,
                    "aimed": True, "held": ("idle", "walk", "strike")}
     poses = {"idle": idle, "walk": walk}
     if weapon:
@@ -3365,6 +3395,7 @@ def revolver(h, side="R", layer="item", r=0.015, big=1.2):
     hold(h, side, tube("rv_barrel", [at(top, 0.053), at(top, 0.09), at(top, 0.125), at(top, 0.157)], 0.0085 * k, steel, seg=10), layer)
     hold(h, side, tube("rv_lug", [at(top - 0.017, 0.055), at(top - 0.017, 0.09), at(top - 0.017, 0.125), at(top - 0.017, 0.152)], 0.0065 * k, steel, seg=8), layer)
     part("rv_rib", at(top + 0.011, 0.105), 0.004, 0.05, 0.003, steel)
+    part("rv_web", at(top - 0.004, 0.103), 0.0055, 0.048, 0.0155, steel)        # barrel, lug and rib are one piece of steel
     part("rv_front", at(top + 0.019, 0.147), 0.002, 0.007, 0.005, blk, subsurf=0)
     part("rv_rear", at(top + 0.023, -0.003), 0.006, 0.005, 0.003, blk, subsurf=0)
     part("rv_hammer", at(top + 0.002, -0.036), 0.004, 0.006, 0.011, steel)
@@ -3421,40 +3452,644 @@ def bat(h, side="R", layer="item", r=0.0135, length=0.84):
     h.tip = np.array(at(length))
 
 
-def bat_swing(h, base, k):
+# a bat swing's arms, frame by frame: the top (right) fist from the right shoulder (outward, forward, up), where the bat
+# points, where the right elbow leans, where the left elbow leans (x to its own side), and how far the lower hand's palm
+# is turned round the handle from facing the top hand's. All of it is given on the trunk and turns with it: two hands
+# on one handle stay in front of the chest, and it is the body coming round that carries the bat through
+BAT_ARMS = [((0.04, -0.22, 0.06), (-0.2, 0.45, 0.87), (0.9, 0.5, -0.4), (1.0, -0.3, -0.5), -30.0),
+            ((0.0, -0.26, 0.04), (-0.45, 0.7, 0.55), (0.8, 0.3, -0.6), (1.0, -0.3, -0.5), -30.0),
+            ((-0.15, -0.44, -0.08), (-0.25, -0.95, -0.04), (0.7, 0.2, -0.8), (1.0, 0.4, -0.7), 30.0),
+            ((-0.26, -0.44, 0.0), (0.75, -0.65, 0.05), (0.6, 0.2, -0.8), (1.0, -0.3, -0.5), 0.0),
+            ((-0.34, -0.2, 0.16), (0.5, 0.75, 0.42), (0.8, -0.4, -0.5), (1.0, 0.4, -0.7), 0.0),
+            ((-0.14, -0.26, -0.2), (0.25, -0.45, 0.86), (1.0, 0.4, -0.7), (1.0, 0.4, -0.7), -60.0)]
+
+
+def bat_swing(h, base, k, arm=None):
     """Frame k (1..6) of a two-handed swing with a bat, thrown from the ground up as a
     batter's is: 1 the load (the hips and shoulders turned away, the weight on the back
     foot, the hands back by the rear shoulder and the bat up behind it), 2 the stride (the
     front foot steps in, the hips start round and the hands follow knob first, the bat
-    still lagging behind them), 3 contact out in front (the hips open, the arms long, the
-    top hand's palm up and the bottom hand's down), 4 through it, 5 the follow-through (the
-    hips all the way round, the bat wrapped past the front shoulder, the rear foot up on
-    its toe with the laces to the front), 6 back to the stance."""
+    still lagging behind them), 3 contact out in front (the hips open, the arms long), 4
+    through it, 5 the follow-through (the hips round, the bat wrapped past the front
+    shoulder, the rear foot up on its toe), 6 back to the stance. Both hands are on the one
+    bat, so they are taken out of the body together (placed)."""
     #                  the leading (left) foot and the rear one: outward, ahead, up, toes out, heel
     body = [dict(hips=-34, yaw=-34, pitch=2, roll=-3, fwd=-0.07, side=-0.03, drop=0.05, front=(0.0, 0.04, 0.0, -10, 14), rear=(0.04, -0.14, 0.0, 44, 0)),
             dict(hips=-16, yaw=-44, pitch=4, roll=-2, fwd=0.02, side=-0.01, drop=0.06, front=(0.0, 0.26, 0.05, 0, 0), rear=(0.04, -0.14, 0.0, 40, 0)),
-            dict(hips=26, yaw=-12, pitch=10, fwd=0.14, drop=0.08, front=(0.0, 0.36, 0.0, 6, 0), rear=(0.04, -0.14, 0.0, 6, 34)),
-            dict(hips=44, yaw=18, pitch=10, roll=3, fwd=0.17, side=0.02, drop=0.08, front=(0.0, 0.36, 0.0, 8, 0), rear=(0.04, -0.13, 0.0, -14, 52)),
-            dict(hips=58, yaw=40, pitch=4, roll=4, fwd=0.17, side=0.03, drop=0.06, front=(0.0, 0.36, 0.0, 10, 0), rear=(0.04, -0.11, 0.0, -30, 64)),
+            dict(hips=22, yaw=-12, pitch=10, fwd=0.14, drop=0.08, front=(0.0, 0.36, 0.0, 6, 0), rear=(0.04, -0.14, 0.0, 6, 34)),
+            dict(hips=36, yaw=10, pitch=10, roll=3, fwd=0.17, side=0.02, drop=0.08, front=(0.0, 0.36, 0.0, 8, 0), rear=(0.04, -0.13, 0.0, -10, 50)),
+            dict(hips=42, yaw=20, pitch=4, roll=4, fwd=0.17, side=0.03, drop=0.06, front=(0.0, 0.36, 0.0, 10, 0), rear=(0.04, -0.11, 0.0, -20, 62)),
             dict(hips=12, yaw=6, pitch=5, fwd=0.07, drop=0.04, front=(0.0, 0.16, 0.02, 0, 0), rear=(0.03, -0.07, 0.0, 14, 12))][k - 1]
     th = body["hips"] + body["yaw"]
-    #      the top (right) fist from the right shoulder (outward, forward, up), where the bat points, the right elbow, turned with the body or not
-    arm = [((-0.02, 0.0, 0.1), (-0.25, 0.5, 0.83), (0.9, 0.5, -0.4), True),
-           ((-0.08, -0.1, 0.06), (-0.5, 0.75, 0.43), (0.8, 0.3, -0.6), True),
-           ((-0.2, -0.46, -0.16), (0.42, -0.9, -0.08), (0.7, 0.2, -0.8), False),
-           ((-0.36, -0.36, -0.1), (0.96, -0.26, 0.08), (0.6, 0.2, -0.8), False),
-           ((-0.44, -0.1, 0.14), (0.5, 0.74, 0.45), (0.3, -0.5, -0.8), False),
-           ((-0.14, -0.26, -0.2), (0.25, -0.45, 0.86), (1.0, 0.4, -0.7), False)][k - 1]
+    at, aim, pole_r, pole_l, turn_l = arm or BAT_ARMS[k - 1]
     footing(h, base, lead="L", **body)
-    ta = th if arm[3] else 0.0
-    d = _unit(_rz(arm[1], ta))
-    hand_with(h, "R", arm[0], arm[2], ta)
-    h.hand_to("R", axis=d, bend=60.0)
-    d = h.D[mb.rig().index["wrist.R"]] @ h.blade      # where it really points, the wrist having its limits
-    fist_on(h, "L", fist_now(h, "R") - d * 0.095, d, _rz((1.0, 0.4, -0.7), ta))
-    fist(h, "R")
-    fist(h, "L")
+    ta = th
+    d0 = _unit(_rz(aim, ta))
+    s = h.J("upperarm01.R")
+    k_ = arm_scale(h)
+    ix = mb.rig().index
+
+    def place(shift):
+        h.arm_ik("R", s + _rz((-at[0], at[1], at[2]), ta) * k_ + shift, pole=_rz((-pole_r[0], pole_r[1], pole_r[2]), ta))
+        h.hand_to("R", axis=d0, bend=60.0)
+        D = h.D[ix["wrist.R"]]
+        d = D @ h.blade                       # where it really points, the wrist having its limits
+        # the other hand under it, its palm facing the first hand's across the handle (turned a little: BAT_PALM)
+        palm = mb.rot_about(d, turn_l) @ -(D @ np.asarray(h.hand_axes("R")[3], float))
+        fist_on(h, "L", fist_now(h, "R") - d * 0.095, d, _rz(pole_l, ta), palm=palm)
+        fist(h, "R")
+        fist(h, "L")
+    placed(h, "RL", place)
     eyes_on(h, th, pitch=-0.5 * body["pitch"])
+
+
+# ------------------------------------------------------------------ long guns, a crossbow and a bow
+def gun_axes(h, side, r, slant=0.0, rake=90.0, roll=0.0):
+    """The rest-pose frame of a gun whose grip is in side's fist: (the middle of the fist,
+    the gun's left side, the way it points, its top, the grip's own line up out of the
+    fist, square to that line: up and back). rake is the angle between the grip and the
+    bore: about 76 for a grip that stands under the gun, 50 for the wrist of a sporter
+    stock. slant is how far the wood lies aslant in the fist and roll how far the palm has
+    come round under it (both for a sporter: see hunting_rifle, which this repeats)."""
+    g, out, along, nrm, _R = held_axes(h, side, r)
+    sl, th, ps = math.radians(slant), math.radians(rake), math.radians(roll)
+    out, along = out * math.cos(sl) + along * math.sin(sl), along * math.cos(sl) - out * math.sin(sl)
+    lat = nrm * math.cos(ps) + along * math.sin(ps)
+    sq = nrm * math.sin(ps) - along * math.cos(ps)
+    fw = out * math.cos(th) - sq * math.sin(th)
+    up = out * math.sin(th) + sq * math.cos(th)
+    return g, lat, fw, up, out, sq
+
+
+GRIP_SLANT = 25.0       # how far a grip that stands under a gun lies aslant in the fist (a hammer's handle does the same)
+
+
+def loose(h, obj):
+    """obj is placed afresh in every column (a string, an arrow): where it lay in the rest
+    pose says nothing, so the tests that keep hands out of the body leave it alone."""
+    h.loose = getattr(h, "loose", set()) | {obj.name}
+    return obj
+
+
+def slides(h, obj, travel, key):
+    """obj, held in a hand, lies travel (a rest-pose vector) times h.state[key] from its
+    place in each column: a pump's fore-end."""
+    bi = next(b for o, b, _r, _l in h.props if o is obj)
+    travel = np.asarray(travel, float)
+
+    def fn(h):
+        t = float(h.state.get(key, 0.0))
+        if t:
+            M = np.array(obj.matrix_local)
+            M[:3, 3] += h.D[bi] @ travel * t
+            obj.matrix_local = Matrix(M.tolist())
+    h.live.append(fn)
+    return obj
+
+
+def gone(h, obj, key, when=True):
+    """obj is not there in the columns where h.state[key] is set (when=False: where it is
+    not set): a bolt that has flown, a spent case that is in the air for one frame."""
+    def fn(h):
+        if bool(h.state.get(key)) == when:
+            M = np.array(obj.matrix_local)
+            M[:3, :3] *= 1e-6
+            obj.matrix_local = Matrix(M.tolist())
+    h.live.append(fn)
+    return obj
+
+
+def lay(obj, a, b, stretch=True):
+    """Lay obj, made along +z from its origin, from a toward b (character space): stretched
+    to reach b (a strand made one metre long) or at its own length (an arrow)."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    z = b - a
+    n = float(np.linalg.norm(z))
+    z = z / n
+    x = np.cross((0.0, 0.0, 1.0), z) if abs(z[2]) < 0.9 else np.cross((1.0, 0.0, 0.0), z)
+    x /= np.linalg.norm(x)
+    M = np.eye(4)
+    M[:3, 0], M[:3, 1], M[:3, 2], M[:3, 3] = x, np.cross(z, x), z * (n if stretch else 1.0), a
+    obj.matrix_local = Matrix(M.tolist())
+
+
+def strand(h, name, r, mtl, bone, layer="item"):
+    """A length of string: a thin rod one metre long that lay() stretches between two points in each column."""
+    o = tube(name, [(0.0, 0.0, 0.0), (0.0, 0.0, 0.5), (0.0, 0.0, 1.0)], r, mtl, seg=6, subsurf=0)
+    h.attach(o, bone, layer)
+    return loose(h, o)
+
+
+def _grip(h, side, layer, g, out, sq, lat, mtl, name):
+    """A grip that stands under a gun, through the fist."""
+    hold(h, side, sweep(name, [(g + out * s_, sq, lat, hh, hw) for s_, hh, hw in
+                               ((-0.06, 0.0195, 0.0135), (-0.03, 0.0205, 0.0145), (0.0, 0.0205, 0.015), (0.04, 0.02, 0.0145))], mtl, seg=12), layer)
+
+
+def carbine(h, side="R", layer="item", r=0.019):
+    """A ZPAP M85: an AK-pattern pistol in 5.56 with a 10 inch barrel, here with the folding
+    triangle brace it is sold with and fired from the shoulder. Black furniture, the short
+    handguard and the cone on the muzzle of the Krinkov pattern, the rear sight on the top
+    cover, a 30 round magazine. The grip stands under the receiver and runs through the
+    fist; the bore lies a hand's height over it. Sets what rifle_to needs (h.butt, h.fore,
+    h.eye, h.grip, h.bore, h.rifle_up, h.held["L"]): see hunting_rifle."""
+    g, lat, fw, up, out, sq = gun_axes(h, side, r, slant=GRIP_SLANT, rake=76.0)
+    R = Matrix((lat, fw, up)).transposed()
+    steel = mat("ak_steel", flat, (0.05, 0.052, 0.058), 0.4, 0.85)
+    poly = mat("ak_poly", flat, (0.028, 0.028, 0.03), 0.62)
+    magm = mat("ak_mag", flat, (0.075, 0.075, 0.08), 0.5, 0.6)
+    pad = mat("pad_blk", flat, (0.04, 0.04, 0.04), 0.9)
+    bore = 0.092
+
+    def at(a=0.0, u=0.0, s_=0.0):               # a point a along the bore from the hand, u over it, s_ to the left
+        return g + fw * a + up * u + lat * s_
+
+    def oval(a, mid, hh, hw):
+        return (at(a, mid), up, lat, hh, hw)
+
+    def part(name, a, u, hx, hy, hz, m, s_=0.0, **kw):      # a box: its middle, then half sizes across, along the bore, up
+        hold(h, side, box(name, at(a, u, s_), hx, hy, hz, m, rot=R, **kw), layer)
+    _grip(h, side, layer, g, out, sq, lat, poly, "ak_grip")
+    part("ak_receiver", 0.06, 0.076, 0.0165, 0.13, 0.03, steel, bevel=0.2)
+    hold(h, side, sweep("ak_cover", [oval(-0.064, 0.105, 0.011, 0.0155), oval(0.03, 0.107, 0.0125, 0.016), oval(0.128, 0.105, 0.011, 0.0155)], steel, seg=10), layer)
+    part("ak_rear", 0.05, 0.1215, 0.006, 0.011, 0.0045, steel, subsurf=0)
+    hold(h, side, tube("ak_guard", [at(0.03, 0.046), at(0.035, 0.012), at(0.07, 0.005), at(0.096, 0.018), at(0.1, 0.046)], 0.003, steel, seg=6), layer)
+    part("ak_trigger", 0.06, 0.03, 0.002, 0.003, 0.011, steel, subsurf=0)
+    mag = [(0.13, 0.052), (0.134, 0.0), (0.147, -0.05), (0.167, -0.098), (0.193, -0.14)]
+    rings = []
+    for i, (a_, u_) in enumerate(mag):
+        (a0, u0), (a1, u1) = mag[max(i - 1, 0)], mag[min(i + 1, len(mag) - 1)]
+        ln = math.hypot(a1 - a0, u1 - u0)
+        rings.append((at(a_, u_), fw * (-(u1 - u0) / ln) + up * ((a1 - a0) / ln), lat, 0.031, 0.0125))
+    hold(h, side, sweep("ak_mag", rings, magm, seg=12), layer)
+    hold(h, side, sweep("ak_handguard", [oval(0.188, 0.074, 0.021, 0.018), oval(0.2, 0.072, 0.025, 0.0215), oval(0.32, 0.073, 0.0245, 0.0215), oval(0.336, 0.076, 0.02, 0.018)], poly, seg=12), layer)
+    hold(h, side, sweep("ak_gastube", [oval(0.188, 0.113, 0.012, 0.014), oval(0.2, 0.113, 0.0135, 0.0155), oval(0.325, 0.113, 0.0135, 0.0155), oval(0.336, 0.113, 0.012, 0.014)], poly, seg=10), layer)
+    hold(h, side, tube("ak_barrel", [at(0.18, bore), at(0.3, bore), at(0.4, bore)], 0.0085, steel, seg=8), layer)
+    part("ak_gasblock", 0.356, 0.101, 0.0105, 0.017, 0.02, steel)
+    part("ak_front", 0.36, 0.131, 0.0035, 0.006, 0.013, steel, subsurf=0)
+    hold(h, side, tube("ak_booster", [at(0.39, bore), at(0.402, bore), at(0.432, bore), at(0.447, bore)], [0.0095, 0.0125, 0.0155, 0.014], steel, seg=10), layer)
+    hold(h, side, tube("ak_handle", [at(0.1, 0.099, -0.016), at(0.1, 0.099, -0.036)], 0.0045, steel, seg=6), layer)
+    # the brace: a hinge on the back of the receiver, two struts to a rubber cuff, a triangle from the side
+    part("ak_hinge", -0.083, 0.078, 0.012, 0.014, 0.024, steel)
+    hold(h, side, tube("ak_strut", [at(-0.09, 0.094), at(-0.17, 0.093), at(-0.246, 0.092)], 0.008, steel, seg=8), layer)
+    hold(h, side, tube("ak_strut_lo", [at(-0.09, 0.062), at(-0.17, 0.038), at(-0.246, 0.012)], 0.006, steel, seg=8), layer)
+    part("ak_cuff", -0.251, 0.052, 0.0145, 0.009, 0.056, pad)
+    h.butt = np.array(at(-0.26, 0.052))
+    h.fore = np.array(at(0.228, 0.072))         # the back of the handguard, just ahead of the magazine
+    h.eye = np.array(at(-0.165, 0.143))         # behind the sights, the cheek on the top strut
+    h.muzzle = np.array(at(0.447, bore))
+    h.bore, h.rifle_up, h.grip = np.array(fw), np.array(up), np.array(g)
+    h.held["L"] = 0.0235
+    h.soft = {"ak_cuff": 0.03, "ak_strut": 0.02, "ak_strut_lo": 0.02}
+
+
+def shotgun(h, side="R", layer="item", r=0.019):
+    """A 12 gauge pump shotgun: an 18.5 inch barrel over its magazine tube, a black
+    synthetic stock and fore-end, a bead at the muzzle. The stock is a sporter's, held by
+    its wrist as the hunting rifle's is. It is the compact pattern: a 12 inch pull and the
+    fore-end set back toward the receiver, so that a short arm reaches it. The fore-end slides (h.state["pump"]: 0 forward, 1
+    back, h.pump metres) and the hand on it goes with it; h.state["eject"] puts a spent
+    hull in the air beside the port."""
+    g, lat, fw, up, out, sq = gun_axes(h, side, r, slant=RIFLE_SLANT, rake=RIFLE_RAKE, roll=RIFLE_ROLL)
+    R = Matrix((lat, fw, up)).transposed()
+    steel = mat("blued", flat, (0.055, 0.06, 0.07), 0.32, 0.9)
+    poly = mat("sg_poly", flat, (0.03, 0.03, 0.032), 0.65)
+    pad = mat("pad_blk", flat, (0.04, 0.04, 0.04), 0.9)
+    bright = mat("sg_bolt", flat, (0.55, 0.56, 0.58), 0.25, 1.0)
+    top = 0.058
+
+    def at(a=0.0, u=0.0, s_=0.0):
+        return g + fw * a + up * u + lat * s_
+
+    def oval(a, mid, hh, hw):
+        return (at(a, mid), up, lat, hh, hw)
+
+    def part(name, a, u, hx, hy, hz, m, s_=0.0, **kw):
+        return hold(h, side, box(name, at(a, u, s_), hx, hy, hz, m, rot=R, **kw), layer)
+    hold(h, side, sweep("sg_wrist", [(g + out * s_, sq, lat, hh, hw) for s_, hh, hw in
+                                     ((-0.058, 0.0215, 0.018), (-0.03, 0.02, 0.0172), (0.0, 0.0195, 0.017), (0.03, 0.0195, 0.017), (0.062, 0.02, 0.017))],
+                        poly, seg=12), layer)
+    hold(h, side, sweep("sg_butt", [oval(-0.225, -0.024, 0.058, 0.0185), oval(-0.155, -0.015, 0.053, 0.0195), oval(-0.095, -0.007, 0.047, 0.0185),
+                                    oval(-0.06, -0.007, 0.04, 0.0175), oval(-0.036, -0.013, 0.029, 0.0165)], poly, seg=12), layer)
+    hold(h, side, sweep("sg_pad", [oval(-0.24, -0.024, 0.058, 0.0185), oval(-0.225, -0.024, 0.059, 0.019)], pad, seg=12), layer)
+    hold(h, side, sweep("sg_receiver", [oval(0.0, 0.042, 0.021, 0.0165), oval(0.02, 0.043, 0.03, 0.019), oval(0.14, 0.043, 0.03, 0.019), oval(0.156, 0.045, 0.027, 0.018)],
+                        steel, seg=12), layer)
+    part("sg_bolt", 0.082, 0.054, 0.001, 0.028, 0.0105, bright, s_=-0.0186, subsurf=0)        # the port on the right, the bolt bright in it
+    hold(h, side, tube("sg_guard", [at(0.04, 0.02), at(0.044, -0.006), at(0.072, -0.013), at(0.097, -0.003), at(0.103, 0.02)], 0.003, steel, seg=6), layer)
+    part("sg_trigger", 0.068, 0.006, 0.002, 0.003, 0.009, steel, subsurf=0)
+    hold(h, side, tube("sg_barrel", [at(0.15, top), at(0.4, top), at(0.62, top)], 0.0115, steel, seg=10), layer)
+    hold(h, side, tube("sg_tube", [at(0.15, 0.033), at(0.33, 0.033), at(0.48, 0.033), at(0.495, 0.033)], [0.0125, 0.0125, 0.0125, 0.0135], steel, seg=10), layer)
+    part("sg_clamp", 0.468, 0.046, 0.006, 0.007, 0.026, steel)
+    part("sg_bead", 0.612, top + 0.0135, 0.002, 0.002, 0.002, bright, subsurf=0)
+    stroke = 0.07
+    pump = [hold(h, side, sweep("sg_pump", [oval(0.205, 0.03, 0.021, 0.02), oval(0.22, 0.028, 0.026, 0.0235), oval(0.335, 0.028, 0.026, 0.0235),
+                                            oval(0.35, 0.03, 0.021, 0.02)], poly, seg=12), layer)]
+    for sg in (-1.0, 1.0):                      # the action bars, from the fore-end back into the receiver
+        pump.append(part("sg_bar%d" % (sg > 0), 0.175, 0.036, 0.0015, 0.045, 0.0045, steel, s_=sg * 0.0145, subsurf=0))
+    for o in pump:
+        slides(h, o, -np.array(fw) * stroke, "pump")
+    # a spent hull, out of the port and spinning away to the right
+    sp = at(0.075, 0.075, -0.07)
+    d = _unit(np.array(fw) * 0.5 + np.array(up) * 0.6 - np.array(lat) * 0.6)
+    hull = mat("hull_red", flat, (0.6, 0.06, 0.05), 0.55)
+    brass = mat("brass", flat, (0.75, 0.6, 0.3), 0.3, 0.9)
+    for o in (hold(h, side, tube("sg_hull", [sp, sp + V(d * 0.025), sp + V(d * 0.046)], 0.0105, hull, seg=8), layer),
+              hold(h, side, tube("sg_hull_base", [sp - V(d * 0.012), sp - V(d * 0.004), sp], 0.011, brass, seg=8), layer)):
+        gone(h, o, "eject", when=False)
+        loose(h, o)
+    h.butt = np.array(at(-0.24, -0.024))
+    h.fore = np.array(at(0.25, 0.028))
+    h.pump = stroke
+    h.eye = np.array(at(-0.105, 0.098))         # over the receiver, looking down the barrel to the bead
+    h.muzzle = np.array(at(0.62, top))
+    h.bore, h.rifle_up, h.grip = np.array(fw), np.array(up), np.array(g)
+    h.held["L"] = 0.027
+    h.soft = {"sg_pad": 0.03, "sg_butt": 0.03}
+
+
+def crossbow(h, side="R", layer="item", r=0.019):
+    """A compound hunting crossbow: a black stock with a grip under it and a skeleton butt,
+    an aluminium rail, short limbs swept back from the nose to a cam each side, a stirrup, a
+    scope. It is carried cocked with a bolt on the rail: the string runs from the cams back
+    to the latch under the scope. h.state["shot"]: the string is forward, straight between
+    the cams, and the bolt has gone. Held as a rifle is (rifle_to), the other hand under
+    the fore-grip with its fingers below the rail and out of the string's way."""
+    g, lat, fw, up, out, sq = gun_axes(h, side, r, slant=GRIP_SLANT, rake=76.0)
+    R = Matrix((lat, fw, up)).transposed()
+    poly = mat("xb_poly", flat, (0.03, 0.032, 0.03), 0.65)
+    alu = mat("xb_alu", flat, (0.2, 0.21, 0.22), 0.4, 0.9)
+    blk = mat("scope_blk", flat, (0.03, 0.03, 0.035), 0.5, 0.3)
+    pad = mat("pad_blk", flat, (0.04, 0.04, 0.04), 0.9)
+    cord = mat("bowstring", flat, (0.62, 0.55, 0.3), 0.8)
+    carbon = mat("arrow_carbon", flat, (0.05, 0.05, 0.055), 0.45)
+    vane = mat("vane_orange", flat, (0.95, 0.35, 0.05), 0.6)
+    pt_m = mat("steel", flat, (0.7, 0.72, 0.75), 0.25, 0.95)
+    ub = 0.098                                  # the bolt's line over the hand, on top of the rail
+
+    def at(a=0.0, u=0.0, s_=0.0):
+        return g + fw * a + up * u + lat * s_
+
+    def oval(a, mid, hh, hw):
+        return (at(a, mid), up, lat, hh, hw)
+
+    def part(name, a, u, hx, hy, hz, m, s_=0.0, **kw):
+        return hold(h, side, box(name, at(a, u, s_), hx, hy, hz, m, rot=R, **kw), layer)
+    _grip(h, side, layer, g, out, sq, lat, poly, "xb_grip")
+    part("xb_body", 0.2, 0.066, 0.015, 0.29, 0.022, poly, bevel=0.25)
+    part("xb_rail", 0.255, 0.0895, 0.011, 0.245, 0.0035, alu, subsurf=0)
+    hold(h, side, sweep("xb_fore", [oval(0.14, 0.036, 0.012, 0.016), oval(0.16, 0.026, 0.024, 0.02), oval(0.29, 0.026, 0.024, 0.02), oval(0.31, 0.036, 0.012, 0.016)], poly, seg=12), layer)
+    for sg in (-1.0, 1.0):                      # the wings that keep the fingers under the rail
+        part("xb_wing%d" % (sg > 0), 0.225, 0.054, 0.007, 0.07, 0.002, poly, s_=sg * 0.024, subsurf=0)
+    hold(h, side, tube("xb_guard", [at(0.03, 0.046), at(0.035, 0.012), at(0.07, 0.005), at(0.096, 0.018), at(0.1, 0.046)], 0.003, poly, seg=6), layer)
+    part("xb_trigger", 0.06, 0.03, 0.002, 0.003, 0.011, alu, subsurf=0)
+    hold(h, side, tube("xb_strut", [at(-0.09, 0.076), at(-0.17, 0.076), at(-0.247, 0.076)], 0.0095, poly, seg=8), layer)
+    hold(h, side, tube("xb_strut_lo", [at(-0.09, 0.052), at(-0.17, 0.024), at(-0.247, -0.004)], 0.007, poly, seg=8), layer)
+    part("xb_cheek", -0.16, 0.09, 0.0125, 0.05, 0.007, poly)
+    part("xb_pad", -0.253, 0.04, 0.015, 0.008, 0.055, pad)
+    part("xb_latch", 0.02, 0.106, 0.014, 0.04, 0.012, poly)
+    us = 0.15
+    hold(h, side, tube("xb_scope", [at(-0.06, us), at(-0.02, us), at(-0.005, us), at(0.12, us), at(0.135, us), at(0.18, us)],
+                       [0.017, 0.017, 0.0125, 0.0125, 0.019, 0.019], blk, seg=12), layer)
+    for a_ in (0.01, 0.1):
+        part("xb_ring%d" % int(a_ * 100), a_, us - 0.02, 0.011, 0.007, 0.017, blk)
+    # the nose: riser, limbs back to the cams, the cables between them, the stirrup
+    part("xb_riser", 0.5, 0.078, 0.052, 0.012, 0.02, alu)
+    cam_a, cam_s = 0.4, 0.18
+    for sg in (-1.0, 1.0):
+        d = _unit(np.array(fw) * (cam_a - 0.505) + np.array(lat) * sg * (cam_s - 0.05))
+        n = V(np.cross(d, np.array(up)))
+        hold(h, side, sweep("xb_limb%d" % (sg > 0), [(at(0.505, 0.078, sg * 0.05), up, n, 0.017, 0.0055), (at(0.452, 0.078, sg * 0.118), up, n, 0.016, 0.005),
+                                                      (at(cam_a, 0.078, sg * cam_s), up, n, 0.014, 0.0045)], poly, seg=10), layer)
+        hold(h, side, tube("xb_cam%d" % (sg > 0), [at(cam_a, 0.066, sg * cam_s), at(cam_a, 0.07, sg * cam_s), at(cam_a, 0.09, sg * cam_s), at(cam_a, 0.094, sg * cam_s)],
+                           [0.016, 0.027, 0.027, 0.016], alu, seg=14, subsurf=0), layer)
+    hold(h, side, tube("xb_cable", [at(cam_a, 0.071, -cam_s), at(cam_a, 0.071, 0.0), at(cam_a, 0.071, cam_s)], 0.0025, cord, seg=6, subsurf=0), layer)
+    hold(h, side, tube("xb_stirrup", [at(0.505, 0.07, -0.046), at(0.565, 0.07, -0.042), at(0.585, 0.07, 0.0), at(0.565, 0.07, 0.042), at(0.505, 0.07, 0.046)], 0.005, alu, seg=8), layer)
+    # cocked: the string from each cam back to the latch, and a bolt on the rail
+    cocked = [hold(h, side, tube("xb_string%d" % (sg > 0), [at(cam_a - 0.02, ub, sg * (cam_s - 0.012)), at(0.23, ub, sg * 0.085), at(0.06, ub, 0.0)], 0.003, cord, seg=6, subsurf=0), layer)
+              for sg in (-1.0, 1.0)]
+    cocked.append(hold(h, side, tube("xb_bolt", [at(0.062, ub), at(0.3, ub), at(0.55, ub)], 0.0045, carbon, seg=8, subsurf=0), layer))
+    cocked.append(hold(h, side, tube("xb_point", [at(0.55, ub), at(0.565, ub), at(0.59, ub)], [0.0048, 0.0055, 0.0012], pt_m, seg=8, subsurf=0), layer))
+    for i, ang in enumerate((-55.0, 55.0)):     # two vanes up off the rail (the third runs in its groove)
+        Rv = R @ Matrix.Rotation(math.radians(ang), 3, "Y")
+        cocked.append(hold(h, side, box("xb_vane%d" % i, at(0.11, ub) + Rv @ Vector((0.0, 0.0, 0.012)), 0.001, 0.03, 0.008, vane, rot=Rv, subsurf=0), layer))
+    for o in cocked:
+        gone(h, o, "shot")
+    gone(h, hold(h, side, tube("xb_string_shot", [at(cam_a + 0.012, ub, -cam_s + 0.01), at(cam_a + 0.012, ub, 0.0), at(cam_a + 0.012, ub, cam_s - 0.01)], 0.003, cord, seg=6, subsurf=0), layer),
+         "shot", when=False)
+    h.butt = np.array(at(-0.262, 0.04))
+    h.fore = np.array(at(0.22, 0.026))
+    h.eye = np.array(at(-0.14, us))
+    h.muzzle = np.array(at(0.59, ub))
+    h.bore, h.rifle_up, h.grip = np.array(fw), np.array(up), np.array(g)
+    h.held["L"] = 0.024
+    h.soft = {"xb_pad": 0.03, "xb_strut": 0.02, "xb_strut_lo": 0.02}
+
+
+BOW_BRACE = 0.172       # from the grip back to the string at rest
+BOW_NOCK = 0.055        # the arrow's line over the middle of the fist
+HOOK = 0.055            # the release's jaw ahead of the middle of the fist that holds it
+
+
+def bow(h, layer="item", r=0.017):
+    """A compound bow in the left hand and a release aid in the right.
+
+    The bow: a reflexed riser with its grip through the fist, limbs back to a cam at each
+    end (78 cm axle to axle), the string 17 cm behind the grip, cables and their guard, a
+    pin sight, a short stabiliser. It points the way the fingers of the fist do and stands
+    along the fist, as a pistol does (h.bow_fw, h.bow_up, rest pose).
+
+    The string and the arrow are laid afresh in every column (lay): the string from each
+    cam to its nocking point, the arrow from there over the rest. h.state["string"] =
+    "hand" puts the nocking point in the jaw of the release in the right hand (h.hook), so
+    a string is drawn by moving that hand; otherwise it is at rest. h.state["arrow"] =
+    "gone": it has been shot."""
+    g, up, fw, lat, _R = held_axes(h, "L", r)   # out past the thumb: its top. along the fingers: where it points. the palm: its right side
+    blk = mat("bow_riser", flat, (0.045, 0.05, 0.045), 0.5, 0.5)
+    limb = mat("bow_limb", flat, (0.03, 0.03, 0.03), 0.55)
+    alu = mat("xb_alu", flat, (0.2, 0.21, 0.22), 0.4, 0.9)
+    cord = mat("bowstring", flat, (0.62, 0.55, 0.3), 0.8)
+    carbon = mat("arrow_carbon", flat, (0.05, 0.05, 0.055), 0.45)
+    vane = mat("vane_orange", flat, (0.95, 0.35, 0.05), 0.6)
+    pt_m = mat("steel", flat, (0.7, 0.72, 0.75), 0.25, 0.95)
+    rubber = mat("pad_blk", flat, (0.04, 0.04, 0.04), 0.9)
+
+    def pt(f=0.0, u=0.0, s_=0.0):               # a point f ahead of the grip, u up the bow, s_ to its right
+        return g + fw * f + up * u + lat * s_
+
+    def keep(o):
+        return hold(h, "L", o, layer)
+    keep(sweep("bow_grip", [(pt(0.0, s_), fw, lat, hh, hw) for s_, hh, hw in ((-0.055, 0.015, 0.011), (-0.02, 0.0165, 0.012), (0.02, 0.016, 0.012), (0.045, 0.014, 0.011))], rubber, seg=10))
+    keep(tube("bow_riser_up", [pt(0.008, 0.04), pt(0.03, 0.075, 0.016), pt(0.058, 0.15, 0.016), pt(0.07, 0.22, 0.008), pt(0.066, 0.268)], [0.012, 0.011, 0.011, 0.012, 0.014], blk, seg=8))
+    keep(tube("bow_riser_lo", [pt(0.008, -0.05), pt(0.042, -0.12), pt(0.068, -0.2), pt(0.066, -0.268)], [0.012, 0.011, 0.012, 0.014], blk, seg=8))
+    keep(box("bow_shelf", pt(0.03, 0.046, 0.006), 0.012, 0.014, 0.004, blk, rot=Matrix((lat, fw, up)).transposed()))
+    ax_f, ax_u, cam_r = -0.13, 0.385, 0.042
+    for sg, nm in ((1.0, "t"), (-1.0, "b")):
+        d = _unit(np.array(fw) * (ax_f - 0.07) + np.array(up) * sg * (ax_u - 0.262))
+        n = V(np.cross(np.array(lat), d))
+        keep(sweep("bow_limb_" + nm, [(pt(0.07, sg * 0.262), lat, n, 0.022, 0.007), (pt(-0.03, sg * 0.335), lat, n, 0.02, 0.006), (pt(ax_f, sg * ax_u), lat, n, 0.018, 0.005)], limb, seg=10))
+        keep(tube("bow_cam_" + nm, [pt(ax_f, sg * ax_u, -0.008), pt(ax_f, sg * ax_u, -0.005), pt(ax_f, sg * ax_u, 0.005), pt(ax_f, sg * ax_u, 0.008)],
+                  [0.025, cam_r, cam_r, 0.025], alu, seg=16, subsurf=0))
+    for i, s_ in enumerate((0.012, 0.019)):     # the cables, held to one side by their guard
+        keep(tube("bow_cable%d" % i, [pt(ax_f + 0.03, ax_u - 0.01, 0.004), pt(-0.105, 0.1, s_), pt(-0.105, -0.1, s_), pt(ax_f + 0.03, -ax_u + 0.01, 0.004)], 0.0022, cord, seg=6, subsurf=0))
+    keep(tube("bow_guard", [pt(0.05, 0.1, 0.018), pt(-0.03, 0.1, 0.021), pt(-0.11, 0.1, 0.023)], 0.004, alu, seg=6, subsurf=0))
+    keep(tube("bow_sight_arm", [pt(0.058, 0.135, 0.016), pt(0.1, 0.135, 0.01), pt(0.135, 0.135, 0.0)], 0.0045, blk, seg=6, subsurf=0))
+    keep(ring("bow_sight", pt(0.135, 0.112), lat, up, 0.022, 0.022, 0.003, blk))
+    keep(tube("bow_stab", [pt(0.066, -0.075), pt(0.15, -0.078), pt(0.185, -0.079), pt(0.21, -0.08)], [0.008, 0.008, 0.013, 0.013], rubber, seg=8))
+    h.bow_fw, h.bow_up = np.array(fw), np.array(up)
+    h.nock0 = np.array(pt(-BOW_BRACE, BOW_NOCK))
+    h.rest_pt = np.array(pt(0.03, BOW_NOCK))
+    cams = h.bow_cams = [np.array(pt(-BOW_BRACE, sg * ax_u)) for sg in (1.0, -1.0)]
+    strings = [strand(h, "bow_string_" + nm, 0.0032, cord, "wrist.L", layer) for nm in "tb"]
+    # the arrow, made along +z from its nock: 72 cm of carbon, three vanes, a field point
+    shaft = [tube("arrow", [(0.0, 0.0, 0.0), (0.0, 0.0, 0.36), (0.0, 0.0, 0.72)], 0.0042, carbon, seg=8, subsurf=0),
+             tube("arrow_point", [(0.0, 0.0, 0.72), (0.0, 0.0, 0.74), (0.0, 0.0, 0.765)], [0.0046, 0.0052, 0.001], pt_m, seg=8, subsurf=0)]
+    for i in range(3):
+        Rv = Matrix.Rotation(math.radians(120.0 * i + 30.0), 3, "Z")
+        shaft.append(box("arrow_vane%d" % i, Rv @ Vector((0.0, 0.0115, 0.065)), 0.001, 0.008, 0.032, vane, rot=Rv, subsurf=0))
+    for o in shaft:
+        h.attach(o, "wrist.L", layer)
+        loose(h, o)
+    # the release: a handle across the fingers of the right hand, its neck out between them to a jaw
+    gR, outR, alongR, _nR, _RR = held_axes(h, "R", 0.011)
+    red = mat("release_red", flat, (0.5, 0.05, 0.05), 0.4, 0.8)
+    hold(h, "R", tube("release", [gR - outR * 0.034, gR - outR * 0.012, gR + outR * 0.012, gR + outR * 0.034], 0.0095, red, seg=8), layer)
+    hold(h, "R", tube("release_neck", [gR + alongR * 0.012, gR + alongR * 0.04, gR + alongR * (HOOK - 0.004), gR + alongR * HOOK], [0.0045, 0.004, 0.006, 0.0035], alu, seg=6, subsurf=0), layer)
+    h.hook = np.array(gR + alongR * HOOK)
+    ix = mb.rig().index
+    wl, wr = ix["wrist.L"], ix["wrist.R"]
+
+    def live(h):
+        on = lambda bi, x: h.p[bi] + h.D[bi] @ (x - h.h0[bi])
+        n = on(wr, h.hook) if h.state.get("string") == "hand" else on(wl, h.nock0)
+        for o, c in zip(strings, cams):
+            lay(o, on(wl, c), n)
+        for o in shaft:
+            if h.state.get("arrow") == "gone":
+                o.matrix_local = Matrix.Diagonal((1e-6, 1e-6, 1e-6, 1.0))
+            else:
+                lay(o, n, on(wl, h.rest_pt), stretch=False)
+    h.live.append(live)
+
+
+def shouldered(h, bore, sight=(0.0, 0.0), m=1.0, pole=None, left=None, settle=True):
+    """A long gun at the shoulder, pointing along bore, as aim_rifle has the rifle: the
+    right shoulder lifted and rolled into the butt, the head laid on the stock, the sights
+    (h.eye) brought to the right eye and moved sight=(back, up) for a recoil. m below 1 is
+    a gun on its way up. With settle the eye then follows the gun to where the body let it
+    go, the cheek beside the stock and not in it."""
+    h.turn("clavicle.R", mb.rot("z", INTO * m) @ mb.rot("y", SHRUG * m))
+    cheek(h, bore, share=m)
+    rifle_to(h, bore, sight=sight, pole=pole or AIM_POLE, left=left or AIM_LEFT)
+    if settle:
+        eye = carried(h, "R", h.eye)
+        for _ in range(5):
+            h.cheek = cheek(h, bore, eye=eye)
+            w = hand_depth(h, "R")
+            if w is None or w[2] != "body":
+                break
+            eye = eye - np.asarray(w[1], float) * (w[0] + 0.003)
+
+
+def aim_long(h, base, k, kit):
+    """Frame k (1..6) of a shot from a long gun held in both hands (carbine, shotgun,
+    crossbow), from kit: "body" is the step and the turn of each frame (lunge), "frames"
+    what the gun does in it. A frame with "sight" is at the shoulder (shouldered); one with
+    "grip" or "butt" has the gun low, its grip or its butt that far from the right shoulder
+    (rifle_to). "state" is what its moving parts are doing (h.state): a pump back takes the
+    hand on the fore-end with it."""
+    b, f = kit["body"][k - 1], kit["frames"][k - 1]
+    lunge(h, base, lead="L", **b)
+    h.state.update(f.get("state", {}))
+    fore = h.fore
+    if h.state.get("pump"):
+        h.fore = fore - h.bore * (h.pump * float(h.state["pump"]))
+    try:
+        if "sight" in f:
+            m = f.get("m", 1.0)
+            shouldered(h, f["bore"], f["sight"], m, kit.get("pole"), kit.get("left"), settle=m >= 1.0)
+        else:
+            h.look(yaw=-(b.get("hips", 0.0) + b.get("yaw", 0.0)) * 0.9, pitch=2.0)
+            rifle_to(h, f["bore"], grip=f.get("grip"), butt=f.get("butt"), pole=kit["carry"][2], left=kit["carry"][3])
+    finally:
+        h.fore = fore
+
+
+# the right elbow hangs lower behind a grip that stands under the gun than behind the wrist of a sporter stock
+GRIP_POLE = (0.8, 0.3, -0.9)
+# the left arm on a gun carried low, muzzle down: the hand on the near side of the fore-end, the elbow out from the ribs
+LOW_LEFT = ((1.0, -0.1, -0.6), -55.0, 20.0)
+CARBINE = dict(
+    hit=4,
+    # carried muzzle down across the front, the hand on the grip at the bottom of the ribs: (where it points, the
+    # grip from the right shoulder, the right elbow, the left arm: see rifle_to)
+    carry=((0.5, -0.68, -0.53), (-0.04, -0.24, -0.16), PORT_POLE, LOW_LEFT),
+    body=[dict(fwd=0.0, drop=0.02, step=0.08, lift=0.03, hips=-12, yaw=-12, pitch=3),
+          dict(fwd=0.03, drop=0.04, step=0.18, hips=-18, yaw=-16, pitch=6),
+          dict(fwd=0.04, drop=0.05, step=0.18, hips=-20, yaw=-18, pitch=9),
+          dict(fwd=0.03, drop=0.05, step=0.18, hips=-20, yaw=-18, pitch=7),
+          dict(fwd=0.04, drop=0.05, step=0.18, hips=-20, yaw=-18, pitch=9),
+          dict(fwd=0.02, drop=0.03, step=0.1, hips=-14, yaw=-14, pitch=5)],
+    frames=[dict(bore=(0.42, -0.74, -0.52), grip=(-0.08, -0.22, -0.12)),
+            dict(bore=(0.05, -0.98, -0.14), sight=(0.0, -0.02), m=0.75),
+            dict(bore=(0.0, -1.0, 0.0), sight=(0.0, 0.0)),
+            dict(bore=(0.0, -0.998, 0.055), sight=(0.012, 0.004)),      # a light kick: back into the shoulder, the muzzle up a little
+            dict(bore=(0.0, -1.0, 0.0), sight=(0.0, 0.0)),
+            dict(bore=(0.36, -0.8, -0.48), grip=(-0.08, -0.24, -0.1))],
+    pole=GRIP_POLE)
+SHOTGUN = dict(
+    hit=3,
+    # carried low across the front: the stock under the forearm, the muzzle down past the left foot
+    carry=((0.58, -0.6, -0.55), (-0.02, -0.2, -0.1), PORT_POLE, ((1.0, -0.4, -0.3), -80.0, 0.0)),
+    # a squarer stance than the rifle's, leaning into it: 1 up from the low ready, 2 on, 3 the shot (it kicks: the
+    # muzzle climbs and the shoulders rock back), 4 the fore-end hauled back as the gun comes down out of the recoil
+    # and the spent hull thrown clear, 5 forward again and back on, 6 down
+    body=[dict(fwd=0.02, drop=0.03, step=0.12, hips=-16, yaw=-14, pitch=8),
+          dict(fwd=0.04, drop=0.05, step=0.16, hips=-19, yaw=-17, pitch=11),
+          dict(fwd=0.015, drop=0.05, step=0.16, hips=-19, yaw=-17, pitch=4),
+          dict(fwd=0.03, drop=0.05, step=0.16, hips=-19, yaw=-17, pitch=8),
+          dict(fwd=0.04, drop=0.05, step=0.16, hips=-19, yaw=-17, pitch=11),
+          dict(fwd=0.02, drop=0.03, step=0.1, hips=-16, yaw=-14, pitch=6)],
+    frames=[dict(bore=(0.04, -0.96, -0.26), sight=(0.0, -0.02), m=0.8),
+            dict(bore=(0.0, -1.0, 0.0), sight=(0.0, 0.0)),
+            dict(bore=(0.0, -0.975, 0.22), sight=(0.02, 0.008)),
+            dict(bore=(0.0, -0.99, 0.13), sight=(0.008, 0.003), state=dict(pump=1.0, eject=True)),
+            dict(bore=(0.0, -1.0, 0.02), sight=(0.0, 0.0)),
+            dict(bore=(0.48, -0.7, -0.52), grip=(-0.02, -0.2, -0.1))])
+CROSSBOW = dict(
+    hit=4,
+    carry=((0.5, -0.68, -0.53), (-0.08, -0.2, -0.14), PORT_POLE, LOW_LEFT),
+    # as the carbine; after the shot the head stays down on the stock and the bow stays up until the bolt is there
+    body=[dict(fwd=0.0, drop=0.02, step=0.08, lift=0.03, hips=-12, yaw=-12, pitch=3),
+          dict(fwd=0.03, drop=0.04, step=0.18, hips=-18, yaw=-16, pitch=6),
+          dict(fwd=0.04, drop=0.05, step=0.18, hips=-20, yaw=-18, pitch=8),
+          dict(fwd=0.04, drop=0.05, step=0.18, hips=-20, yaw=-18, pitch=8),
+          dict(fwd=0.04, drop=0.05, step=0.18, hips=-20, yaw=-18, pitch=8),
+          dict(fwd=0.02, drop=0.03, step=0.1, hips=-14, yaw=-14, pitch=5)],
+    frames=[dict(bore=(0.42, -0.74, -0.52), grip=(-0.08, -0.23, -0.12)),
+            dict(bore=(0.05, -0.98, -0.14), sight=(0.0, -0.02), m=0.75),
+            dict(bore=(0.0, -1.0, 0.0), sight=(0.0, 0.0)),
+            dict(bore=(0.0, -0.999, 0.035), sight=(0.004, 0.001), state=dict(shot=True)),
+            dict(bore=(0.0, -1.0, 0.0), sight=(0.0, 0.0), state=dict(shot=True)),
+            dict(bore=(0.36, -0.8, -0.48), grip=(-0.08, -0.24, -0.1), state=dict(shot=True))],
+    pole=GRIP_POLE)
+LONG_KIT = {"carbine": CARBINE, "shotgun": SHOTGUN, "crossbow": CROSSBOW}
+
+# the fist that holds the release at full draw, from the chin: to the right of it, behind it, above it (on the head)
+BOW_ANCHOR = (0.075, 0.07, -0.03)
+BOW_POLE_L, BOW_POLE_R = (0.7, 0.4, -0.4), (0.5, 0.9, 0.12)
+
+
+def bow_hands(h, grip, fw, up, to=None, free=None, pole_l=None, pole_r=None):
+    """Both hands on a bow (bow). The left fist goes to grip with the bow pointing along fw
+    and standing along up (character space). The release in the right hand is on the
+    string: at rest, or with to=(point, share) drawn that share of the way back to the
+    point (taken on the bow's own line). With free (a point) the right hand has let go and
+    its release is there instead, the string back at rest."""
+    fw = _unit(fw)
+    up = np.asarray(up, float)
+    up = _unit(up - fw * np.dot(up, fw))
+    fist_on(h, "L", grip, up, BOW_POLE_L if pole_l is None else pole_l, palm=np.cross(fw, up))
+    wrap(h, "L", h.held["L"], ease=0.8)
+    f = h.D[mb.rig().index["wrist.L"]] @ h.bow_fw       # where it really points
+    n0, rest = carried(h, "L", h.nock0), carried(h, "L", h.rest_pt)
+    if free is not None:
+        T = np.asarray(free, float)
+    else:
+        T = n0 if to is None else n0 - f * (float(np.dot(n0 - np.asarray(to[0], float), f)) * to[1])
+        h.state["string"] = "hand"
+    pull = _unit(rest - T)
+    thumb = _unit(np.array((0.0, 0.0, 1.0)) + np.cross((0.0, 0.0, 1.0), pull) * 0.3)     # the thumb up and in toward the face
+    bring(h, "R", h.hook, T, BOW_POLE_R if pole_r is None else pole_r,
+          turn=lambda: h.hand_to("R", fingers=pull, axis=thumb, lead="fingers", bend=40.0), n=6)
+    wrap(h, "R", h.held["R"])
+
+
+def bow_low(h, at=(-0.12, -0.36, -0.16), fw=(0.06, -0.96, -0.26), up=(-0.08, 0.0, 1.0)):
+    """A bow carried low in front, an arrow on the string and the release clipped on behind
+    it: the bow hand `at` from the left shoulder (to its left, back (+), up)."""
+    g = h.J("upperarm01.L") + np.asarray(at, float) * arm_scale(h)
+    placed(h, "RL", lambda shift: bow_hands(h, g + shift, fw, up))
+
+
+BOW_SIDE_POLE = (0.7, 0.6, -0.8)       # the elbow down by the ribs and out just far enough that the string passes inside the forearm
+
+
+def bow_side(h, at=(0.03, -0.3, -0.3), fw=(0.12, -0.84, -0.52), up=(-0.34, -0.42, 0.84), pole=None):
+    """A bow carried in the left hand alone, low in front of that hip, an arrow on the
+    string: the hand `at` from the left shoulder (to its left, back (+), up), the top limb
+    tipped forward and in across the body, so that the bottom cam hangs outside the thigh
+    and the string passes inside the forearm. The other hand keeps the release."""
+    fw = _unit(fw)
+    up = np.asarray(up, float)
+    up = _unit(up - fw * np.dot(up, fw))
+    fist_on(h, "L", h.J("upperarm01.L") + np.asarray(at, float) * arm_scale(h), up, BOW_SIDE_POLE if pole is None else pole, palm=np.cross(fw, up))
+    wrap(h, "L", h.held["L"], ease=0.8)
+
+
+def string_gap(h):
+    """How far (m) the bow's string at rest passes from the middle of the forearm that holds the bow."""
+    ix = mb.rig().index
+    wl = ix["wrist.L"]
+    on = lambda x: h.p[wl] + h.D[wl] @ (np.asarray(x, float) - h.h0[wl])
+    a0, a1 = h.p[ix["lowerarm01.L"]], h.p[wl]
+    best = 9.0
+    for c in h.bow_cams:
+        p0, p1 = on(c), on(h.nock0)
+        for t in np.linspace(0.0, 1.0, 40):
+            q = p0 + (p1 - p0) * t
+            u = np.clip(np.dot(q - a0, a1 - a0) / np.dot(a1 - a0, a1 - a0), 0.0, 1.0)
+            best = min(best, float(np.linalg.norm(q - (a0 + (a1 - a0) * u))))
+    return best
+
+
+def shoot_bow(h, base, k):
+    """Frame k (1..6) of a shot from a compound bow. The body stands side on, the left
+    shoulder to the target and the face turned over it. 1 the bow comes up, 2 the bow arm
+    pushes out toward the target as the other hand draws, its elbow coming round behind, 3
+    full draw: the release anchored under the jaw, the bow arm out and the arrow's line
+    from that hand through the bow to the target, 4 loosed (the string is back at rest, the
+    arrow gone, the release hand let back along the jaw), 5 the follow-through (the bow arm
+    still up, the bow tipping forward in a loose hand), 6 down."""
+    body = [dict(step=0.06, lift=0.02, hips=-30, yaw=-14, pitch=2, drop=0.01),
+            dict(step=0.12, hips=-42, yaw=-22, drop=0.02),
+            dict(step=0.12, hips=-46, yaw=-24, drop=0.02),
+            dict(step=0.12, hips=-46, yaw=-24, drop=0.02),
+            dict(step=0.12, hips=-46, yaw=-22, drop=0.02),
+            dict(step=0.06, hips=-30, yaw=-14, drop=0.01)][k - 1]
+    lunge(h, base, lead="L", **body)
+    th = body["hips"] + body["yaw"]
+    eyes_on(h, th)
+    if k in (1, 6):
+        if k == 6:
+            h.state["arrow"] = "gone"
+        bow_low(h, at=(-0.1, -0.38, -0.1), fw=(0.03, -0.99, -0.14))
+        return
+    h.solve()
+    aim = _unit((0.0, -1.0, 0.03))
+    up = np.array((0.0, 0.0, 1.0)) + (aim * 0.2 if k == 5 else 0.0)
+    upv = _unit(up - aim * np.dot(up, aim))
+    Dh = h.D[mb.rig().index["head"]]
+    A0 = on_head(h, "chin") + Dh @ np.array((-BOW_ANCHOR[0], BOW_ANCHOR[1], BOW_ANCHOR[2])) + aim * HOOK    # the release's jaw at full draw
+    s = h.J("upperarm01.L")
+    reach = 0.443 * arm_scale(h) * (0.86 if k == 2 else 0.965)
+    if k not in (2, 3):
+        h.state["arrow"] = "gone"
+
+    def place(shift):                           # the hand at the jaw rests on it, not in it: the whole line moves out with it
+        A = A0 + shift
+        lo, hi = 0.15, 1.1                      # the grip is on the arrow's line, as far out as the bow arm goes
+        for _ in range(24):
+            x = (lo + hi) / 2
+            if np.linalg.norm(A + aim * x - upv * BOW_NOCK - aim * 0.075 - s) < reach:
+                lo = x
+            else:
+                hi = x
+        grip = A + aim * lo - upv * BOW_NOCK
+        if k in (2, 3):
+            bow_hands(h, grip, aim, up, to=(A, 0.5 if k == 2 else 1.0))
+        else:
+            bow_hands(h, grip, aim, up, free=A - aim * (0.06 if k == 4 else 0.12) - np.array((0.0, 0.0, 0.0 if k == 4 else 0.025)))
+    placed(h, "R", place)
 
 
 def blends(pose_a, pose_b, ts):
@@ -3857,7 +4492,7 @@ for _v in "nfm":           # the hero as they fight, one per weapon: listed in p
         # carry: what is drawn over the unarmed hero while they stand and walk armed. "item": only the weapon
         # in the hand; "all": the whole figure (a rifle takes both hands, so the pose is its own)
         CAST["hero_%s-%s" % (_v, _w)] = dict(build=lambda v=_v, w=_w: build_hero(v, w), layered=True, of="hero_" + _v, arm=_w,
-                                             carry="all" if _w == "rifle" else "item", over=HERO_OVER.get(_w))
+                                             carry="all" if _w in HERO_BOTH else "item", over=HERO_OVER.get(_w))
 
 
 FACES = ["ruth", "arlo", "teo", "inez", "hank", "dell", "hollis", "driver", "partner", "teen", "child", "elder",
@@ -3984,7 +4619,7 @@ class Clear:
             if len(faces) >= 8:
                 self.obst.append(dict(name=name, part=p, faces=faces, thin=None))
         for obj, bi, rest, _layer in h.props:
-            if arm[bi] or len(obj.data.polygons) < 4:
+            if arm[bi] or len(obj.data.polygons) < 4 or obj.name in getattr(h, "loose", ()):
                 continue
             v = np.array([x.co[:] for x in obj.data.vertices], float)
             self.obst.append(dict(name=obj.name, prop=(bi, rest), v=v, faces=[tuple(pl.vertices) for pl in obj.data.polygons], thin=None))
@@ -4002,7 +4637,7 @@ class Clear:
                     pts.append((p, idx[::max(1, len(idx) // 240)]))
             props = []
             for obj, bi, rest, layer in h.props:
-                if not sa[bi] or layer in skip:
+                if not sa[bi] or layer in skip or obj.name in getattr(h, "loose", ()):
                     continue
                 me = obj.data
                 v = np.array([x.co[:] for x in me.vertices], float)
@@ -4968,7 +5603,7 @@ def limbs(h):
         arm[_below("upperarm01." + s_)] = True
     things = [(o["name"], o["bvh"], o["lo"] - 0.05, o["hi"] + 0.05, False) for o in c.obst if not o["thin"]]
     for obj, bi, rest, layer in h.props:
-        if arm[bi] and layer not in GHOSTS and len(obj.data.polygons) >= 4:
+        if arm[bi] and layer not in GHOSTS and len(obj.data.polygons) >= 4 and obj.name not in getattr(h, "loose", ()):
             v = c._prop_pts(bi, rest, np.array([x.co[:] for x in obj.data.vertices], float))
             things.append((obj.name, BVHTree.FromPolygons(v.tolist(), [tuple(pl.vertices) for pl in obj.data.polygons]), v.min(0) - 0.06, v.max(0) + 0.06, True))
     sides = [s_ for s_ in "LR" if s_ not in getattr(h, "buried", "")]
