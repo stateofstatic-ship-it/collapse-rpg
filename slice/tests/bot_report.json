@@ -1,151 +1,220 @@
 {
   "failures": [],
   "personas": {
-    "fighter": {
-      "bedrock_mean": 4.0,
+    "bedrock": {
+      "bedrock_unmet_at_day_zero": {},
       "end_states": {
-        "all_home/common_pantry": 4
+        "all_home/common_pantry": 6
+      },
+      "fights": {},
+      "mean_minutes": {
+        "act0": 35.0,
+        "act1": 5.2,
+        "dayzero": 7.3,
+        "family": 2.5,
+        "total": 50.0
+      },
+      "metrics": {
+        "bedrock_blocks": 10.0,
+        "bedrock_day_zero": 7.0,
+        "buyin_day_zero": 100.0,
+        "buyin_end": 100.0,
+        "card_day_zero": 0.0,
+        "cold_days": 0.0,
+        "fight_minutes": 0.0,
+        "fight_rounds": 0.0,
+        "fights": 0.0,
+        "hero_strain_end": 0.0,
+        "kills": 0.0,
+        "knocks": 1.0,
+        "m1_day": 3.0,
+        "money_day_zero": 3240.0,
+        "no_inhaler_days": 0.0,
+        "profile_act1_day2": -1.0,
+        "profile_day_zero": 19.0,
+        "profile_end": 18.0,
+        "rounds_spent": 0.0,
+        "short_food_days": 0.0,
+        "short_water_days": 0.0,
+        "strain_end_mean": 0.0,
+        "unused_blocks": 0.0,
+        "words_read": 2943.0
+      }
+    },
+    "fighter": {
+      "bedrock_unmet_at_day_zero": {
+        "skills": 6
+      },
+      "end_states": {
+        "all_home/common_pantry": 6
+      },
+      "fights": {
+        "carjack:win": 6,
+        "pump_four:win": 6
       },
       "mean_minutes": {
-        "act0": 25.2,
-        "act1": 8.4,
+        "act0": 36.9,
+        "act1": 7.7,
         "dayzero": 7.5,
         "family": 2.5,
-        "total": 43.6
+        "total": 54.6
       },
-      "sample": {
-        "bedrock": 4,
-        "buyin": 82,
-        "hash": 4286850607,
-        "kills": 3,
-        "last_pin": "faultline",
-        "m1": "all_home",
-        "m2": "common_pantry",
-        "minutes": {
-          "act0": 25.5,
-          "act1": 8.4,
-          "dayzero": 7.5,
-          "family": 2.5,
-          "total": 43.9
-        },
-        "persona": "fighter",
-        "profile": 4,
-        "seed": 1000,
-        "vehicles": [
-          "family_car:dead"
-        ],
-        "words_read": 2115
+      "metrics": {
+        "bedrock_blocks": 9.0,
+        "bedrock_day_zero": 6.0,
+        "buyin_day_zero": 97.0,
+        "buyin_end": 100.0,
+        "card_day_zero": 850.0,
+        "cold_days": 0.0,
+        "fight_minutes": 1.55,
+        "fight_rounds": 2.58,
+        "fights": 2.0,
+        "hero_strain_end": 20.33,
+        "kills": 1.5,
+        "knocks": 2.0,
+        "m1_day": 2.0,
+        "money_day_zero": 2590.0,
+        "no_inhaler_days": 0.0,
+        "profile_act1_day2": 24.0,
+        "profile_day_zero": 24.0,
+        "profile_end": 16.0,
+        "rounds_spent": 9.17,
+        "short_food_days": 0.0,
+        "short_water_days": 0.0,
+        "strain_end_mean": 4.17,
+        "unused_blocks": 0.0,
+        "words_read": 2915.0
       }
     },
     "go_kit": {
-      "bedrock_mean": 1.0,
-      "end_states": {
-        "all_home/house_alone": 4
+      "bedrock_unmet_at_day_zero": {
+        "skills": 6
       },
+      "end_states": {
+        "all_home/common_pantry": 1,
+        "all_home/guard_point": 5
+      },
+      "fights": {},
       "mean_minutes": {
-        "act0": 26.1,
-        "act1": 7.1,
+        "act0": 37.2,
+        "act1": 6.0,
         "dayzero": 7.5,
         "family": 2.5,
-        "total": 43.1
+        "total": 53.1
       },
-      "sample": {
-        "bedrock": 1,
-        "buyin": 77,
-        "hash": 4213976881,
-        "kills": 0,
-        "last_pin": "missiles",
-        "m1": "all_home",
-        "m2": "house_alone",
-        "minutes": {
-          "act0": 26.1,
-          "act1": 7.3,
-          "dayzero": 7.5,
-          "family": 2.5,
-          "total": 43.3
-        },
-        "persona": "go_kit",
-        "profile": 34,
-        "seed": 1000,
-        "vehicles": [
-          "family_car:dead",
-          "rig_90s:ok"
-        ],
-        "words_read": 2234
+      "metrics": {
+        "bedrock_blocks": 8.0,
+        "bedrock_day_zero": 6.0,
+        "buyin_day_zero": 76.0,
+        "buyin_end": 90.17,
+        "card_day_zero": 2000.0,
+        "cold_days": 0.0,
+        "fight_minutes": 0.0,
+        "fight_rounds": 0.0,
+        "fights": 0.0,
+        "hero_strain_end": 6.0,
+        "kills": 0.0,
+        "knocks": 2.33,
+        "m1_day": 2.33,
+        "money_day_zero": 3005.0,
+        "no_inhaler_days": 0.0,
+        "profile_act1_day2": 27.67,
+        "profile_day_zero": 24.0,
+        "profile_end": 28.33,
+        "rounds_spent": 0.0,
+        "short_food_days": 0.0,
+        "short_water_days": 0.0,
+        "strain_end_mean": 1.2,
+        "unused_blocks": 0.0,
+        "words_read": 3117.67
       }
     },
     "skeptic": {
-      "bedrock_mean": 1.0,
-      "end_states": {
-        "all_home/house_alone": 4
+      "bedrock_unmet_at_day_zero": {
+        "circle": 6,
+        "medicine": 6,
+        "plan": 6,
+        "warmth": 6,
+        "water": 6
       },
+      "end_states": {
+        "all_home/house_alone": 6
+      },
+      "fights": {},
       "mean_minutes": {
-        "act0": 24.0,
+        "act0": 27.6,
         "act1": 6.4,
         "dayzero": 7.2,
         "family": 1.0,
-        "total": 38.6
+        "total": 42.2
       },
-      "sample": {
-        "bedrock": 1,
-        "buyin": 86,
-        "hash": 4279569185,
-        "kills": 0,
-        "last_pin": "faultline",
-        "m1": "all_home",
-        "m2": "house_alone",
-        "minutes": {
-          "act0": 24.0,
-          "act1": 6.4,
-          "dayzero": 7.2,
-          "family": 1.0,
-          "total": 38.6
-        },
-        "persona": "skeptic",
-        "profile": 13,
-        "seed": 1000,
-        "vehicles": [
-          "family_car:dead"
-        ],
-        "words_read": 1980
+      "metrics": {
+        "bedrock_blocks": 1.0,
+        "bedrock_day_zero": 2.0,
+        "buyin_day_zero": 75.0,
+        "buyin_end": 87.5,
+        "card_day_zero": 0.0,
+        "cold_days": 7.0,
+        "fight_minutes": 0.0,
+        "fight_rounds": 0.0,
+        "fights": 0.0,
+        "hero_strain_end": 50.0,
+        "kills": 0.0,
+        "knocks": 2.0,
+        "m1_day": 2.0,
+        "money_day_zero": 8030.0,
+        "no_inhaler_days": 0.0,
+        "profile_act1_day2": 11.0,
+        "profile_day_zero": 10.0,
+        "profile_end": 16.0,
+        "rounds_spent": 0.0,
+        "short_food_days": 0.0,
+        "short_water_days": 0.0,
+        "strain_end_mean": 10.0,
+        "unused_blocks": 0.0,
+        "words_read": 2239.0
       }
     },
     "talker": {
-      "bedrock_mean": 6.0,
+      "bedrock_unmet_at_day_zero": {},
       "end_states": {
-        "all_home/common_pantry": 4
+        "all_home/common_pantry": 6
       },
+      "fights": {},
       "mean_minutes": {
-        "act0": 24.8,
+        "act0": 35.9,
         "act1": 5.6,
         "dayzero": 7.3,
         "family": 2.5,
-        "total": 40.2
+        "total": 51.3
       },
-      "sample": {
-        "bedrock": 6,
-        "buyin": 83,
-        "hash": 1014566697,
-        "kills": 0,
-        "last_pin": "fevers",
-        "m1": "all_home",
-        "m2": "common_pantry",
-        "minutes": {
-          "act0": 24.8,
-          "act1": 5.6,
-          "dayzero": 7.3,
-          "family": 2.5,
-          "total": 40.2
-        },
-        "persona": "talker",
-        "profile": 2,
-        "seed": 1000,
-        "vehicles": [
-          "family_car:dead"
-        ],
-        "words_read": 2025
+      "metrics": {
+        "bedrock_blocks": 12.0,
+        "bedrock_day_zero": 7.0,
+        "buyin_day_zero": 95.0,
+        "buyin_end": 100.0,
+        "card_day_zero": 0.0,
+        "cold_days": 0.0,
+        "fight_minutes": 0.0,
+        "fight_rounds": 0.0,
+        "fights": 0.0,
+        "hero_strain_end": 0.0,
+        "kills": 0.0,
+        "knocks": 1.0,
+        "m1_day": 3.0,
+        "money_day_zero": 2930.0,
+        "no_inhaler_days": 0.0,
+        "profile_act1_day2": -1.0,
+        "profile_day_zero": 24.0,
+        "profile_end": 20.0,
+        "rounds_spent": 0.0,
+        "short_food_days": 0.0,
+        "short_water_days": 0.0,
+        "strain_end_mean": 0.0,
+        "unused_blocks": 0.0,
+        "words_read": 3020.0
       }
     }
   },
-  "runs": 16
+  "runs": 30
 }

@@ -126,7 +126,7 @@ static func _run(s: GameState, a: Dictionary, pick: String) -> Array:
 					if raised >= 2:
 						break
 					if int(s.neighbors[h]) < 3 and int(s.neighbor_week[h]) != s.week:
-						s.neighbors[h] = int(s.neighbors[h]) + 1
+						s.set_trust(h, int(s.neighbors[h]) + 1)
 						s.neighbor_week[h] = s.week
 						raised += 1
 						s.add_log("%s trusts you more (Trust %d)." % [GameState.HOUSEHOLDS[h], s.neighbors[h]])
