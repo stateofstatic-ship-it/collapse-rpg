@@ -506,11 +506,11 @@
      "second"
     ]
    ],
-   "text": "A home-equity loan at the bank: $15,000 now, signed by {partner.name} at Buy-in 60, repaid $150 a week from week 6. Debt is a bet too.",
+   "text": "A home-equity loan at the bank: $8,000 now, signed by {partner.name} at Buy-in 60, repaid $150 a week from week 6. Debt is a bet too.",
    "effects": [
     [
      "money",
-     15000
+     8000
     ],
     [
      "flag",

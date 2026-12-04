@@ -68,7 +68,7 @@ func _init() -> void:
 	s.blocks_used = 0
 	var m0 := s.money
 	Act0.book(s, "take_second")
-	ok(s.money == m0 + 15000 and s.flag("second"), "the Second pays $15,000")
+	ok(s.money == m0 + 8000 and s.flag("second"), "the Second pays $8,000")
 	# Act 1: staples need a fire; propane triples with the cooker; wool halves cold nights.
 	var t := GameState.new(9)
 	t.phase = "act1"

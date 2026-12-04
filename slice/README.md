@@ -161,7 +161,7 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
   catalog; `_sources` holds the checks behind the cards. A Gear Run is one block for
   up to six kinds of item, any number of each. Jugs, buckets and bags count toward
   the fridge card wherever they sit, the Go Kit vehicle included.
-- Paying for a kit: Take Out the Second ($15,000 home-equity loan, signed by the
+- Paying for a kit: Take Out the Second ($8,000 home-equity loan; prep90 allows up to $15,000, cut so a full-kit buyer ends Act 0 tight, signed by the
   partner at Buy-in 60, $150 a week back from week 6) and Call In Sick (a fourth
   block, twice at most, Job standing -15), both from prep90.
 - Garage: Load everything that fits, Unload everything, the loaded kit's value
