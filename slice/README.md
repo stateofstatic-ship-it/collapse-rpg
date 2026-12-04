@@ -164,7 +164,8 @@ world render scale and a 30 fps cap. Art is the device-test gray box, not target
 
 ```
 godot --headless --path . -s tests/smoke.gd          # core rules
-godot --headless --path . -s tests/bot.gd -- --seeds=4   # 4 personas x seeds, pacing model
+godot --headless --path . -s tests/bot.gd -- --seeds=4   # 5 personas x seeds, pacing model, Bedrock gates
+# add --detail for one full run per persona; BOT_TRACE=<persona> prints Buy-in, Bedrock, money and Profile each week
 python3 tools/make_content.py                         # rebuild content JSON and lint dialogue
 ```
 Screenshots: `godot --path . -- --shot=<family|planner|court|tvhwy|worldmap|battle|garage|summary|hub|hub3|hub7|blow|drill|range|board>:<out.png>`.

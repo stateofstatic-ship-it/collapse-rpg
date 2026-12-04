@@ -223,7 +223,7 @@ func _porch(h: String) -> void:
 			UI.button("Bring a pie and stay a while (1 block, $20): Trust +1", func() -> void:
 				s.blocks_used += 1
 				Act0.pay(s, 20)
-				s.neighbors[h] = tr + 1
+				s.set_trust(h, tr + 1)
 				s.neighbor_week[h] = s.week
 				s.add_log("Porch visit: %s trusts you more (Trust %d)." % [name, tr + 1])
 				m.save_game()
